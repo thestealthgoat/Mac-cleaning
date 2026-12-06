@@ -13,6 +13,18 @@
   By <a href="https://clayandcable.com">Clay &amp; Cable</a> · Download and details: <a href="https://clayandcable.com/silt">clayandcable.com/silt</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/thestealthgoat/Mac-cleaning/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/thestealthgoat/Mac-cleaning?label=release&color=2E8C8A"></a>
+  <img alt="macOS 12 or later" src="https://img.shields.io/badge/macOS-12%2B-1B1A19">
+  <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-supported-1B1A19">
+  <img alt="Free" src="https://img.shields.io/badge/price-free-C2603A">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-C2603A"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/thestealthgoat/Mac-cleaning/releases/latest/download/Silt-Apple-Silicon.dmg"><b>Download for Apple Silicon</b></a> · <a href="https://github.com/thestealthgoat/Mac-cleaning/releases/latest/download/Silt-Intel.dmg"><b>Download for Intel</b></a>
+</p>
+
 ---
 
 macOS’s Storage settings dump everything they can’t classify into one big grey bar called **System Data**. It’s often 100 GB+, and macOS won’t tell you what’s in it. Silt measures each piece separately, explains what it is, and tells you how safe it is to remove.
@@ -77,6 +89,11 @@ xattr -dr com.apple.quarantine /Applications/Silt.app
 
 For full results, grant Silt **Full Disk Access** in *System Settings › Privacy & Security › Full Disk Access*. It’s optional; without it Mail, Messages, app containers and device backups are simply not measured.
 
+## Requirements
+
+- macOS 12 Monterey or later, on Apple Silicon or Intel
+- Full Disk Access is optional. Without it, Mail, Messages, app containers and device backups aren't measured.
+
 ## Build from source
 
 Requires macOS and Node.js 22+.
@@ -128,6 +145,13 @@ Sizes are measured with the system `du` (allocated blocks, hard links counted on
 | <kbd>⌘U</kbd> | Uninstall an app |
 | <kbd>⌘R</kbd> | Rescan |
 | <kbd>⌘E</kbd> | Export report |
+
+## Support
+
+- Help and questions: [clayandcable.com/support](https://clayandcable.com/support) or hello@clayandcable.com
+- Bugs and ideas: [open an issue](https://github.com/thestealthgoat/Mac-cleaning/issues)
+- Security: see [SECURITY.md](SECURITY.md)
+- Privacy: [clayandcable.com/privacy](https://clayandcable.com/privacy)
 
 ## Contributing
 
