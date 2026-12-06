@@ -139,7 +139,7 @@ function content(dir, listing, ctx, reload) {
   }
   if (!rows.length) return [top, controls, h('div', { class: 'empty' }, h('h3', {}, 'Empty folder'), h('p', {}, 'Nothing here.'))];
 
-  const map = h('div', { class: 'treemap' });
+  const map = h('div', { class: 'treemap', 'aria-hidden': 'true' });
   const sized = rows.filter((r) => r.bytes > 0);
   requestAnimationFrame(() => drawTreemap(map, sized, total, ctx));
   const shown = rows.slice(0, 250);

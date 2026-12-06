@@ -29,6 +29,7 @@ const pluginFormats = require('../core/plugin-formats');
 const attribution = require('../core/attribution');
 const appsFolder = require('../core/apps-folder');
 const { breakdown } = require('../core/breakdown');
+const { protectedContent } = require('../core/content-guard');
 
 const isDev = process.argv.includes('--dev');
 let win;
@@ -226,6 +227,20 @@ function validRoots(roots) {
   return (roots || []).filter((r) => typeof r === 'string' && path.isAbsolute(r) && fs.existsSync(r));
 }
 
+/**
+ * Whether a "No installed app found" folder may be moved to the Trash from
+ * System Data by app. Sound libraries and music projects never are: they often
+ * sit in folders named after the library, so no app claims them.
+ */
+function leftoverStatus(owner, item) {
+  if (owner.kind !== 'leftover') return { ...item, removable: false };
+  const allowed = uninstall.checkUninstallable(item.path, HOME);
+  if (!allowed.ok) return { ...item, removable: false, blockedReason: 'Silt only removes folders in known app locations.' };
+  const guard = protectedContent(item.path);
+  if (guard) return { ...item, removable: false, blockedReason: guard.reason, guard: guard.kind };
+  return { ...item, removable: true };
+}
+
 /** System Data attributed to apps; one shared in-flight job, cached until something is removed. */
 function getByApp(refresh = false) {
   if (lastByApp && !refresh) return Promise.resolve(lastByApp);
@@ -252,7 +267,7 @@ function getByApp(refresh = false) {
             const a = o.appPath && installedApps.find((x) => x.path === o.appPath);
             if (a) o.icon = await uninstall.appIcon(a, iconDir).catch(() => null);
             // Which items Silt may move to the Trash from here (leftovers only).
-            o.items = o.items.slice(0, 60).map((i) => ({ ...i, removable: o.kind === 'leftover' && uninstall.checkUninstallable(i.path, HOME).ok }));
+            o.items = o.items.slice(0, 60).map((i) => leftoverStatus(o, i));
           }),
         ),
       );
@@ -486,7 +501,8 @@ function registerIpc() {
   ipcMain.handle('data:trash-leftovers', async (_e, paths) => {
     const leftover = lastByApp?.owners.find((o) => o.key === 'leftover');
     if (!leftover || !Array.isArray(paths)) throw new Error('Scan System Data by app first');
-    const chosen = leftover.items.filter((i) => paths.includes(i.path) && i.removable && uninstall.checkUninstallable(i.path, HOME).ok);
+    // Re-checked now: the folder may have changed since the scan.
+    const chosen = leftover.items.filter((i) => paths.includes(i.path) && i.removable && leftoverStatus(leftover, i).removable);
     if (!chosen.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
     const total = chosen.reduce((s, i) => s + i.bytes, 0);
     const names = chosen.slice(0, 8).map((i) => '• ' + i.path.replace(HOME, '~')).join('\n');
@@ -648,7 +664,7 @@ function registerIpc() {
     if (!ALLOWED_COMMANDS.has(command)) throw new Error('Command not allowed');
     const ok = await confirm({
       message: 'Open Terminal and run this command?',
-      detail: `${command}\n\nYou will see the command and its output in Terminal.`,
+      detail: `${command}\n\nTerminal commands delete for good. They don’t use the Trash, so this can’t be undone. You will see the command and its output in Terminal.`,
       okLabel: 'Open in Terminal',
     });
     if (!ok) return { cancelled: true };

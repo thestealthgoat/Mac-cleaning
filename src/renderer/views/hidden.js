@@ -1,4 +1,4 @@
-import { h, bytes, icon, button, busy, toast, viewHead, safetyPill, tilde, cleanupToast } from '../ui.js';
+import { h, bytes, icon, button, busy, toast, viewHead, safetyPill, tilde, cleanupToast, disclosure } from '../ui.js';
 import { fdaBanner } from './overview.js';
 import { changesCard, deltaMap, deltaTag, regrowthNote } from './history.js';
 import { byAppView } from './byapp.js';
@@ -144,7 +144,7 @@ function itemRow(item, max, ctx) {
       { class: 'item-row' },
       h(
         'div',
-        { class: 'item-name', onclick: toggle },
+        { class: 'item-name', ...disclosure(el, toggle) },
         icon('caret', 'caret'),
         h('span', { class: 'nm' }, item.name),
         safetyPill(item.safety),

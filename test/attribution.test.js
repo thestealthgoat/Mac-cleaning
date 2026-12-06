@@ -89,3 +89,14 @@ test('roots include containers only with Full Disk Access', () => {
   assert.ok(!A.roots(H, false).includes(`${H}/Library/Containers`));
   assert.ok(A.roots(H, false).includes('/Library/Application Support'));
 });
+
+test('ownerApp keeps data of a vendor whose app is still installed out of leftovers', () => {
+  const onepw = app('1Password', 'com.1password.1password');
+  const list = [...apps, onepw];
+  assert.strictEqual(A.ownerApp('2BUA8C4S2C.com.1password', list), onepw);
+  assert.strictEqual(A.ownerApp('group.com.1password.shared', list), onepw);
+  assert.strictEqual(A.ownerApp('com.spectrasonics.helper', list), keyscape);
+  // Generic bundle-id vendors don't claim unrelated folders.
+  assert.strictEqual(A.ownerApp('com.github.someoldtool', [...list, app('GitHub Desktop', 'com.github.GitHubClient')]), null);
+  assert.strictEqual(A.ownerApp('com.adobe.Photoshop', list), null);
+});

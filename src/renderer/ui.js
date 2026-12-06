@@ -110,6 +110,30 @@ export function busy(btn, fn) {
 }
 
 let toastTimer;
+/**
+ * Attributes that make a row header a keyboard- and VoiceOver-friendly
+ * disclosure button. `toggle` flips the row; aria-expanded follows the
+ * row's `open` class.
+ */
+export function disclosure(row, toggle) {
+  const flip = (e) => {
+    toggle(e);
+    e.currentTarget.setAttribute('aria-expanded', String(row.classList.contains('open')));
+  };
+  return {
+    role: 'button',
+    tabindex: '0',
+    'aria-expanded': String(row.classList.contains('open')),
+    onclick: flip,
+    onkeydown: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        flip(e);
+      }
+    },
+  };
+}
+
 export function toast(msg, ms = 3200) {
   const el = document.getElementById('toast');
   el.textContent = msg;
