@@ -9,6 +9,10 @@
   Free, open-source, private. Nothing leaves your Mac, and nothing is deleted without going through the Trash.
 </p>
 
+<p align="center">
+  By <a href="https://clayandcable.com">Clay &amp; Cable</a> · Download and details: <a href="https://clayandcable.com/silt">clayandcable.com/silt</a>
+</p>
+
 ---
 
 macOS’s Storage settings dump everything they can’t classify into one big grey bar called **System Data**. It’s often 100 GB+, and macOS won’t tell you what’s in it. Silt measures each piece separately, explains what it is, and tells you how safe it is to remove.
