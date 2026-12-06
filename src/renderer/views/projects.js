@@ -1,4 +1,4 @@
-import { h, bytes, icon, button, busy, viewHead, tilde, dirname, age, toast, cleanupToast } from '../ui.js';
+import { h, bytes, icon, button, busy, viewHead, tilde, dirname, age, toast, cleanupToast, disclosure } from '../ui.js';
 
 const ui = {
   tab: 'code',
@@ -170,7 +170,7 @@ function codeRow(p, max, ctx, isStale) {
       { class: 'item-row project-row' },
       h(
         'div',
-        { class: 'item-name', onclick: () => toggleOpen(id, el) },
+        { class: 'item-name', ...disclosure(el, () => toggleOpen(id, el)) },
         icon('caret', 'caret'),
         h('div', { class: 'stack-text' }, h('div', { class: 'nm' }, h('span', { class: 'ellip' }, p.name), ...p.kinds.filter((k) => k !== 'Git').slice(0, 3).map((k) => h('span', { class: 'pill info tag' }, k)), isStale ? h('span', { class: 'pill review tag' }, 'Stale') : null), h('div', { class: 'sub mono' }, tilde(dirname(p.path)))),
       ),
@@ -368,7 +368,7 @@ function vendorRow(v, max, ctx) {
       { class: 'item-row project-row' },
       h(
         'div',
-        { class: 'item-name', onclick: () => toggleOpen(id, el) },
+        { class: 'item-name', ...disclosure(el, () => toggleOpen(id, el)) },
         icon('caret', 'caret'),
         h(
           'div',

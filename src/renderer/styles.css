@@ -332,7 +332,7 @@ h2 .sub {
   filter: brightness(1.06);
 }
 .btn.danger {
-  color: var(--bad);
+  color: color-mix(in srgb, var(--bad) var(--ink), var(--ink-to));
 }
 .btn.ghost {
   border-color: transparent;
@@ -421,19 +421,19 @@ input[type='text'] {
   margin-top: 4px;
 }
 .tone-good {
-  color: var(--good);
+  color: color-mix(in srgb, var(--good) var(--ink), var(--ink-to));
   stroke: var(--good);
 }
 .tone-ok {
-  color: var(--ok);
+  color: color-mix(in srgb, var(--ok) var(--ink), var(--ink-to));
   stroke: var(--ok);
 }
 .tone-warn {
-  color: var(--warn);
+  color: color-mix(in srgb, var(--warn) var(--ink), var(--ink-to));
   stroke: var(--warn);
 }
 .tone-bad {
-  color: var(--bad);
+  color: color-mix(in srgb, var(--bad) var(--ink), var(--ink-to));
   stroke: var(--bad);
 }
 .grade {
@@ -556,10 +556,10 @@ input[type='text'] {
   font-size: 12px;
 }
 .total.safe b {
-  color: var(--good);
+  color: color-mix(in srgb, var(--good) var(--ink), var(--ink-to));
 }
 .total.review b {
-  color: var(--warn);
+  color: color-mix(in srgb, var(--warn) var(--ink), var(--ink-to));
 }
 .items {
   display: flex;
@@ -1309,7 +1309,7 @@ input.search:focus {
   color: var(--text-3);
 }
 .un-note.shared {
-  color: var(--warn);
+  color: color-mix(in srgb, var(--warn) var(--ink), var(--ink-to));
 }
 .uninstall-bar {
   position: sticky;
@@ -1525,7 +1525,7 @@ button.link {
   margin-top: 2px;
   font: inherit;
   font-size: 12px;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) var(--ink), var(--ink-to));
   cursor: pointer;
 }
 .card.changes {

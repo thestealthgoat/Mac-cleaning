@@ -161,6 +161,7 @@ function pathRow(i, ctx, lead = null) {
     { class: 'path-row' },
     lead,
     h('span', { class: 'mono', title: i.path }, tilde(i.path)),
+    i.guard ? h('span', { class: 'pill info tag', title: i.blockedReason }, i.guard === 'projects' ? 'Your projects: kept' : 'Sound library: kept') : null,
     h('span', { class: 'size faint' }, bytes(i.bytes)),
     button('Show in Finder', { kind: 'ghost small', onClick: () => ctx.api.reveal(i.path) }),
     button('Explore', { kind: 'ghost small', onClick: () => ctx.go('explorer', { explorerPath: i.path }) }),
@@ -187,7 +188,7 @@ function leftoverList(o, ctx) {
   return h(
     'div',
     {},
-    h('p', { class: 'muted', style: { margin: '0 0 8px' } }, 'Check the names before removing anything: tools installed from the command line, and apps kept outside Applications, can show up here too. Nothing is selected for you.'),
+    h('p', { class: 'muted', style: { margin: '0 0 8px' } }, 'Check the names before removing anything: tools installed from the command line, and apps kept outside Applications, can show up here too. Sound libraries and music projects are kept and can’t be selected. Nothing is selected for you.'),
     h(
       'div',
       { class: 'paths' },
@@ -199,7 +200,7 @@ function leftoverList(o, ctx) {
             type: 'checkbox',
             checked: ui.checked.has(i.path),
             disabled: !i.removable,
-            title: i.removable ? '' : 'Silt only removes folders in known app locations',
+            title: i.removable ? '' : i.blockedReason || 'Silt only removes folders in known app locations',
             'aria-label': `Select ${tilde(i.path)}`,
             onchange: (e) => {
               e.target.checked ? ui.checked.add(i.path) : ui.checked.delete(i.path);

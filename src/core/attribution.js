@@ -94,6 +94,9 @@ function roots(home = os.homedir(), fullDiskAccess = true) {
   ];
 }
 
+// Bundle-id "vendors" shared by unrelated developers.
+const GENERIC_VENDORS = new Set(['github', 'electron', 'electronjs', 'apple', 'example', 'company', 'mycompany', 'yourcompany', 'developer']);
+
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** The installed app a Library folder name belongs to, or null. Conservative. */
@@ -121,6 +124,14 @@ function ownerApp(name, apps) {
         return av === vendor && ap && (ap === product || norm(ap) === norm(product));
       });
       if (hits.length === 1) return hits[0];
+    }
+    // Same vendor as an installed app ("2BUA8C4S2C.com.1password" next to com.1password.1password,
+    // "group.com.vendor.shared"): live data of software you still have, never a leftover.
+    const parts = lower.replace(/^group\./, '').split('.');
+    const v = parts.length >= 2 ? parts[1] : '';
+    if (v.length >= 3 && !GENERIC_VENDORS.has(v)) {
+      const hit = apps.find((a) => a.id.toLowerCase().split('.')[1] === v);
+      if (hit) return hit;
     }
   }
   return null;

@@ -51,7 +51,8 @@ Silt is designed so you can’t hurt your Mac with it:
 | --- | --- |
 | Nothing is deleted permanently | Every cleanup uses the macOS Trash (`shell.trashItem`). Only **Empty Trash** is permanent and it always asks first. |
 | System files are off limits | A hard-coded deny list in [`src/core/paths.js`](src/core/paths.js) blocks `/System`, `/usr`, Keychains, Preferences, iCloud Drive, cloud drives, Mail and Messages — checked in the main process for every single path. |
-| Tool-managed data uses the tool | Docker, simulators, Homebrew, npm, pnpm, Conda, Go… are reclaimed with their own command, opened visibly in Terminal. Silt only runs commands from its own catalog. |
+| Tool-managed data uses the tool | Docker, simulators, Homebrew, npm, pnpm, Conda, Go… are reclaimed with their own command, opened visibly in Terminal. Silt only runs commands from its own catalog, and the confirmation says plainly that these commands don’t use the Trash. |
+| Your music stays put | Plug-in cleanup only offers plug-in formats none of your installed apps can load, never Audio Units, and only when it found at least one plug-in host. Folders that hold sound libraries (Kontakt, EXS, SFZ, UVI, samples) or music projects and rigs (Logic, MainStage, Ableton, Pro Tools…) are never offered as leftovers. |
 | Clear labels | Every item is tagged **Safe** (regenerates automatically), **Review** (your data — look first) or **Info** (explained, not removable from Silt). |
 | No surprise permission prompts | Without Full Disk Access, Silt skips the folders macOS protects (app containers, Mail, Messages) instead of triggering blocking prompts. |
 | Private | No analytics, no accounts; nothing about your files leaves your Mac. The only network request is the update check against this repo's GitHub Releases (switch it off in About). The renderer runs sandboxed with a strict CSP. |
