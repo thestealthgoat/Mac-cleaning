@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { trashPaths, planCatalogClean } = require('../src/core/cleanup');
+const { trashPaths, planCatalogClean, checkCleanable, setsLosingEveryCopy } = require('../src/core/cleanup');
 const { makeTree, rm } = require('./helpers');
 
 test('trashPaths only trashes allowed paths and reports the rest', async () => {
@@ -62,4 +62,44 @@ test('planCatalogClean refuses informational and command-only items', () => {
   assert.throws(() => planCatalogClean('ios-backups'), /cannot be cleaned/);
   assert.throws(() => planCatalogClean('docker'), /cannot be cleaned/);
   assert.throws(() => planCatalogClean('nope'), /Unknown item/);
+});
+
+test('nothing is ever trashed from inside a package such as a Photos library', async () => {
+  const home = makeTree({
+    'Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic': 10,
+    'Pictures/Imported/IMG_1.heic': 10,
+    'Applications/Tool.app/Contents/Info.plist': 10,
+    'Odd/Thing.whatever/Contents/Info.plist': 10,
+    'Odd/Thing.whatever/Contents/Resources/x': 10,
+  });
+  const trashed = [];
+  try {
+    const inside = path.join(home, 'Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic');
+    const bundled = path.join(home, 'Odd/Thing.whatever/Contents/Resources/x');
+    const res = await trashPaths([inside, bundled, path.join(home, 'Pictures/Imported/IMG_1.heic'), path.join(home, 'Applications/Tool.app')], {
+      home,
+      trashItem: async (p) => trashed.push(p),
+    });
+    assert.deepEqual(trashed, [path.join(home, 'Pictures/Imported/IMG_1.heic'), path.join(home, 'Applications/Tool.app')]);
+    assert.match(res.results.find((r) => r.path === inside).reason, /inside “Photos Library\.photoslibrary”/);
+    assert.match(res.results.find((r) => r.path === bundled).reason, /inside “Thing\.whatever”/);
+    assert.equal(checkCleanable(inside, home).insidePackage, path.join(home, 'Pictures/Photos Library.photoslibrary'));
+  } finally {
+    rm(home);
+  }
+});
+
+test('a duplicates cleanup may never remove every copy of a file', () => {
+  const sets = [
+    ['/h/a/1.jpg', '/h/b/1.jpg', '/h/c/1.jpg'],
+    ['/h/a/2.jpg', '/h/b/2.jpg'],
+  ];
+  const all = () => true;
+  assert.deepEqual(setsLosingEveryCopy(['/h/a/1.jpg', '/h/b/1.jpg'], sets, { exists: all }), []);
+  assert.deepEqual(setsLosingEveryCopy(['/h/a/2.jpg', '/h/b/2.jpg'], sets, { exists: all }), [sets[1]]);
+  assert.deepEqual(setsLosingEveryCopy(['/h/a/1.jpg', '/h/b/1.jpg', '/h/c/1.jpg', '/h/a/2.jpg'], sets, { exists: all }), [sets[0]]);
+  // A copy that is already gone (moved earlier, deleted in Finder) doesn't count as kept.
+  assert.deepEqual(setsLosingEveryCopy(['/h/b/2.jpg'], sets, { exists: (p) => p !== '/h/a/2.jpg' }), [sets[1]]);
+  // Sets the selection doesn't touch are ignored.
+  assert.deepEqual(setsLosingEveryCopy(['/h/other.jpg'], sets, { exists: all }), []);
 });
