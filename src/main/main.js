@@ -271,6 +271,7 @@ function getByApp(refresh = false) {
           limit(async () => {
             const a = o.appPath && installedApps.find((x) => x.path === o.appPath);
             if (a) o.icon = await uninstall.appIcon(a, iconDir).catch(() => null);
+            if (a?.nested) o.nested = true; // inside a folder in Applications: not uninstalled on its own
             // Which items Silt may move to the Trash from here (leftovers only).
             o.items = o.items.slice(0, 60).map((i) => leftoverStatus(o, i));
           }),
@@ -531,15 +532,17 @@ function registerIpc() {
 
   ipcMain.handle('apps:list', async (_e, { refresh } = {}) => {
     if (!installedApps || refresh) installedApps = await uninstall.listApps();
-    const sizes = await measureAll(installedApps.map((a) => a.path));
+    const sizes = await measureAll(installedApps.filter((a) => !a.nested).map((a) => a.path));
     const iconDir = path.join(app.getPath('userData'), 'app-icons');
     const limit = pool(6);
-    return Promise.all(installedApps.map((a) => limit(async () => ({ ...a, bytes: sizes.get(a.path)?.bytes ?? 0, icon: await uninstall.appIcon(a, iconDir).catch(() => null) }))));
+    // Apps inside folders (Setapp, DaVinci Resolve…) are known for System Data, but uninstalled with their folder.
+    const listed = installedApps.filter((a) => !a.nested);
+    return Promise.all(listed.map((a) => limit(async () => ({ ...a, bytes: sizes.get(a.path)?.bytes ?? 0, icon: await uninstall.appIcon(a, iconDir).catch(() => null) }))));
   });
 
   ipcMain.handle('uninstall:plan', async (_e, appPath) => {
     if (!installedApps) installedApps = await uninstall.listApps();
-    const target = installedApps.find((a) => a.path === appPath);
+    const target = installedApps.find((a) => a.path === appPath && !a.nested);
     if (!target) throw new Error('Unknown app');
     if (!pluginInventory) pluginInventory = await identifyInstalledPlugins();
     const fullDiskAccess = disk.hasFullDiskAccess();

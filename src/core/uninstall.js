@@ -11,6 +11,7 @@ const path = require('path');
 const { run, pool } = require('./exec');
 const { expandGlob, expandHome, isWithin } = require('./paths');
 const { vendorKey } = require('./plugins');
+const { appsInside } = require('./apps-folder');
 
 const APP_ROOTS = ['/Applications', '/Applications/Utilities'];
 
@@ -97,23 +98,44 @@ async function readInfo(appPath) {
 }
 
 /**
- * Apps a user can uninstall: bundles in /Applications and ~/Applications,
- * excluding Apple's built-in apps (which are protected by macOS).
+ * App bundles in the Applications folders: the top level, plus apps one or two
+ * folders down (vendor folders such as "DaVinci Resolve" or "Setapp").
+ * Nested apps are marked `nested`: Silt knows them (so their support files are
+ * never shown as leftovers) but doesn't offer to uninstall them on their own.
  */
-async function listApps({ home = os.homedir() } = {}) {
-  const bundles = [];
-  for (const dir of [...APP_ROOTS, path.join(home, 'Applications')]) {
+function appBundlePaths({ home = os.homedir(), roots = [...APP_ROOTS, path.join(home, 'Applications')] } = {}) {
+  const seen = new Set();
+  const out = [];
+  const add = (p, nested) => {
+    if (seen.has(p)) return;
+    seen.add(p);
+    out.push({ path: p, nested });
+  };
+  for (const dir of roots) {
     let names = [];
     try {
       names = fs.readdirSync(dir);
     } catch {
       continue;
     }
-    for (const n of names) if (n.endsWith('.app')) bundles.push(path.join(dir, n));
+    for (const n of names) if (n.endsWith('.app')) add(path.join(dir, n), false);
   }
+  for (const dir of roots) {
+    for (const p of appsInside(dir)) if (!roots.includes(path.dirname(p))) add(p, true);
+  }
+  return out;
+}
+
+/**
+ * Apps a user can uninstall: bundles in /Applications and ~/Applications,
+ * excluding Apple's built-in apps (which are protected by macOS). Apps inside
+ * folders there are included with `nested: true` (see appBundlePaths).
+ */
+async function listApps({ home = os.homedir() } = {}) {
+  const bundles = appBundlePaths({ home });
   const limit = pool(8);
   const apps = await Promise.all(
-    bundles.map((p) =>
+    bundles.map(({ path: p, nested }) =>
       limit(async () => {
         const info = await readInfo(p);
         if (!info) return null;
@@ -130,6 +152,7 @@ async function listApps({ home = os.homedir() } = {}) {
           executable: info.CFBundleExecutable || null,
           version: info.CFBundleShortVersionString || null,
           fromAppStore,
+          nested,
         };
       }),
     ),
@@ -439,4 +462,4 @@ async function appIcon(app, cacheDir) {
 module.exports = {
   parseMdlsDates,
   activityDate,
-  lastUsedDates, listApps, appIcon, adminAppleScript, findAppFiles, classify, checkUninstallable, userCanMove, isRunning, adminMoveScript, SHARED_GROUPS, DOCUMENTS, CATEGORY_LABEL, expandHome };
+  lastUsedDates, listApps, appBundlePaths, appIcon, adminAppleScript, findAppFiles, classify, checkUninstallable, userCanMove, isRunning, adminMoveScript, SHARED_GROUPS, DOCUMENTS, CATEGORY_LABEL, expandHome };
