@@ -1,4 +1,4 @@
-import { h, icon, bytes, setHome, toast } from './ui.js';
+import { h, icon, bytes, setHome, toast, errorToast, errorText } from './ui.js';
 import { maybePromptForFda } from './views/fda-prompt.js';
 import { renderOverview } from './views/overview.js';
 import { renderHidden } from './views/hidden.js';
@@ -50,7 +50,7 @@ export function render() {
   const r = ROUTES.find((x) => x.id === state.route) || ROUTES[0];
   const same = view.dataset.route === r.id;
   const scroll = same ? view.scrollTop : 0;
-  const node = r.render({ api, state, go, render, refreshOverview, runHiddenScan, refreshBreakdown });
+  const node = r.render({ api, state, go, render, refreshOverview, runHiddenScan, refreshBreakdown, start });
   if (!same) node.classList.add('view-enter'); // animate only when switching screens
   view.replaceChildren(node);
   view.dataset.route = r.id;
@@ -86,7 +86,15 @@ function renderNav() {
 }
 
 export async function refreshOverview() {
-  state.overview = await api.overview();
+  try {
+    state.overview = await api.overview();
+    state.overviewError = null;
+  } catch (err) {
+    state.overviewError = errorText(err);
+    errorToast(`Couldn’t read your disk: ${state.overviewError}`);
+    render();
+    throw err;
+  }
   setHome(state.overview.home);
   if (!state.explorerPath) state.explorerPath = state.overview.home;
   renderNav();
@@ -112,21 +120,31 @@ export async function refreshBreakdown() {
   } finally {
     state.breakdownLoading = false;
   }
-  await refreshOverview();
+  await refreshOverview().catch(() => {});
 }
 
 export async function runHiddenScan() {
   if (state.hiddenScanning) return;
   state.hiddenScanning = true;
   state.hiddenProgress = { done: 0, total: 1 };
+  state.hiddenError = null;
   renderNav();
   render();
   try {
     state.hidden = await api.scanHidden();
+  } catch (err) {
+    // Shown on the Overview with a Retry button instead of an endless "Analyzing".
+    state.hiddenError = errorText(err);
+    errorToast(`Couldn’t finish the scan: ${state.hiddenError}`);
   } finally {
     state.hiddenScanning = false;
   }
-  await refreshOverview(); // re-evaluates the score with the new data
+  if (state.hiddenError) {
+    renderNav();
+    render();
+    return;
+  }
+  await refreshOverview().catch(() => {}); // re-evaluates the score with the new data
   if (!state.breakdown) refreshBreakdown();
 }
 
@@ -195,7 +213,14 @@ api.onMenu(async (m) => {
 renderNav();
 render();
 api.getSettings().then((s) => (state.settings = s)).catch(() => {});
-refreshOverview().then(() => {
-  maybePromptForFda(api, state.overview);
-  runHiddenScan();
-});
+/** First load; also behind the Overview's Retry button when it failed. */
+export function start() {
+  return refreshOverview().then(
+    () => {
+      maybePromptForFda(api, state.overview);
+      runHiddenScan();
+    },
+    () => {},
+  );
+}
+start();

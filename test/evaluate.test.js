@@ -66,3 +66,14 @@ test('mentions Full Disk Access when missing', () => {
   const r = evaluate({ capacity: cap(200 * GB), fullDiskAccess: false });
   assert.ok(r.findings.some((f) => f.id === 'fda'));
 });
+
+test('a big Trash finding empties the Trash instead of trying to move it to the Trash', () => {
+  const hidden = { totals: { reclaimableSafe: 0 }, items: [{ id: 'trash', name: 'Trash', cleanable: true, safety: 'safe', action: 'empty-trash', uniqueBytes: 12 * GB, why: '...', paths: [] }] };
+  const r = evaluate({ capacity: cap(200 * GB), hidden });
+  assert.deepEqual(r.findings.find((f) => f.itemId === 'trash').action, { type: 'empty-trash' });
+});
+
+test('the snapshot finding says local snapshots may be the only recent backups', () => {
+  const r = evaluate({ capacity: cap(200 * GB), snapshots: { snapshots: [{ kind: 'timemachine' }] } });
+  assert.match(r.findings.find((f) => f.id === 'tm-snapshots').detail, /only recent backups/);
+});

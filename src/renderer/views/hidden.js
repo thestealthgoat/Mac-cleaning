@@ -1,4 +1,4 @@
-import { h, bytes, icon, button, busy, toast, viewHead, safetyPill, tilde, cleanupToast, disclosure } from '../ui.js';
+import { h, bytes, icon, button, busy, toast, errorToast, viewHead, safetyPill, tilde, cleanupToast, disclosure } from '../ui.js';
 import { fdaBanner } from './overview.js';
 import { changesCard, deltaMap, deltaTag, regrowthNote } from './history.js';
 import { byAppView } from './byapp.js';
@@ -234,7 +234,7 @@ function itemActions(item, ctx) {
       if (res?.ok) {
         toast(`Emptied the Trash — ${bytes(res.bytes)} freed.`);
         ctx.runHiddenScan();
-      } else if (res?.error) toast(`Couldn’t empty the Trash: ${res.error}`);
+      } else if (res?.error) errorToast(`Couldn’t empty the Trash: ${res.error}`);
     });
     acts.push(b);
   } else if (item.paths[0]) {

@@ -108,7 +108,11 @@ function evaluate({ capacity, apfs, snapshots, hidden, fullDiskAccess = true, ap
         bytes: item.uniqueBytes,
         itemId: item.id,
         safety: item.safety,
-        action: item.command ? { type: 'command', command: item.command } : { type: 'clean', itemId: item.id },
+        action: item.command
+          ? { type: 'command', command: item.command }
+          : item.action === 'empty-trash'
+            ? { type: 'empty-trash' } // the Trash is emptied, not moved to the Trash
+            : { type: 'clean', itemId: item.id },
       });
     }
     // Apple's sound library in both the old (/Library) and new (Logic Pro Library.bundle) layout.
