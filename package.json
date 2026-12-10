@@ -107,6 +107,13 @@
       ],
       "artifactName": "Silt-${version}-${arch}.dmg"
     },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
     "copyright": "Copyright © 2026 Silt contributors",
     "artifactName": "Silt-${version}-${arch}-mac.${ext}",
     "publish": [
