@@ -165,7 +165,7 @@ const MEDIA_TYPES = [
 const MEDIA_BY_EXT = new Map(MEDIA_TYPES.map((t) => [t.ext, t]));
 
 // Folder bundles we never walk into (they are measured as single items, or are irrelevant).
-const PACKAGE_RE = /\.(app|bundle|framework|plugin|component|vst|vst3|aaxplugin|clap|photoslibrary|fcpbundle|imovielibrary|musiclibrary|tvlibrary|xcodeproj|xcworkspace|xcarchive|logicx|logic|band|concert|sparsebundle|pvm|utm|vmwarevm|lrdata|lrlibrary|cocatalog)$/i;
+const { PACKAGE_RE } = require('./packages');
 
 // Never descend into these folder names anywhere in the walk.
 const SKIP_NAMES = new Set(['node_modules', '.git', '.Trash', '.Spotlight-V100', '.fseventsd', '.DocumentRevisions-V100', 'Caches', '.cache', '.npm', '.cargo', '.rustup', '.gradle', '.m2', '.nvm', '.pyenv', '.conda', 'Pods', 'DerivedData']);

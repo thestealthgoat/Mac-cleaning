@@ -19,67 +19,72 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      # Signing and notarization switch on automatically when the repository
-      # secrets exist (see docs/SIGNING.md). Without them the build is unsigned.
+      # Releases are always signed and notarized. If any secret is missing the
+      # release stops here instead of publishing an unsigned build (see
+      # docs/SIGNING.md). For a local unsigned build use `npm run dist:unsigned`.
       - name: Set up code signing
         env:
           MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
-          if [ -n "$MAC_CERT_P12_BASE64" ]; then
-            echo "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
-            echo "CSC_LINK=$RUNNER_TEMP/developer-id.p12" >> "$GITHUB_ENV"
-            echo "SILT_SIGNED=1" >> "$GITHUB_ENV"
-            echo "Code signing: enabled"
-          else
-            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
-            echo "::warning::MAC_CERT_P12_BASE64 is not set — building an unsigned app."
+          missing=0
+          for name in MAC_CERT_P12_BASE64 MAC_CERT_PASSWORD APPLE_API_KEY_P8 API_KEY_ID API_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Signing secret for $name is not set. Releases must be signed and notarized; add it (docs/SIGNING.md) and re-run."
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            exit 1
           fi
-          if [ -n "$MAC_CERT_P12_BASE64" ] && [ -n "$APPLE_API_KEY_P8" ]; then
-            # Catch copy-paste mistakes before a 10-minute build (values are never printed).
-            KEY_ID="$(printf '%s' "$API_KEY_ID" | tr -d '[:space:]')"
-            ISSUER="$(printf '%s' "$API_ISSUER" | tr -d '[:space:]')"
-            bad=0
-            if ! printf '%s' "$KEY_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
-              echo "::error::APPLE_API_KEY_ID should be the 10-character Key ID (it is also in the .p8 file name: AuthKey_<KeyID>.p8)."; bad=1
-            fi
-            if ! printf '%s' "$ISSUER" | grep -Eiq '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'; then
-              echo "::error::APPLE_API_ISSUER should be the Issuer ID UUID shown above the Team Keys table in App Store Connect (Individual keys do not have one)."; bad=1
-            fi
-            if ! grep -q 'BEGIN PRIVATE KEY' <<< "$APPLE_API_KEY_P8"; then
-              echo "::error::APPLE_API_KEY_P8 does not look like the contents of an AuthKey_*.p8 file."; bad=1
-            fi
-            if [ "$bad" = 1 ]; then
-              echo "::error::Fix the secrets above (run the 'Check signing setup' workflow to test them quickly), then re-run this workflow."
-              exit 1
-            fi
-            echo "APPLE_API_KEY_ID=$KEY_ID" >> "$GITHUB_ENV"
-            echo "APPLE_API_ISSUER=$ISSUER" >> "$GITHUB_ENV"
-            printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-            echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
-            echo "SILT_NOTARIZED=1" >> "$GITHUB_ENV"
-            echo "Notarization: enabled"
-          else
-            echo "::warning::Notarization is off — set MAC_CERT_P12_BASE64 and APPLE_API_KEY_P8."
+          # Catch copy-paste mistakes before a 10-minute build (values are never printed).
+          KEY_ID="$(printf '%s' "$API_KEY_ID" | tr -d '[:space:]')"
+          ISSUER="$(printf '%s' "$API_ISSUER" | tr -d '[:space:]')"
+          bad=0
+          if ! printf '%s' "$KEY_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
+            echo "::error::APPLE_API_KEY_ID should be the 10-character Key ID (it is also in the .p8 file name: AuthKey_<KeyID>.p8)."; bad=1
           fi
+          if ! printf '%s' "$ISSUER" | grep -Eiq '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'; then
+            echo "::error::APPLE_API_ISSUER should be the Issuer ID UUID shown above the Team Keys table in App Store Connect (Individual keys do not have one)."; bad=1
+          fi
+          if ! grep -q 'BEGIN PRIVATE KEY' <<< "$APPLE_API_KEY_P8"; then
+            echo "::error::APPLE_API_KEY_P8 does not look like the contents of an AuthKey_*.p8 file."; bad=1
+          fi
+          if [ "$bad" = 1 ]; then
+            echo "::error::Fix the secrets above (run the 'Check signing setup' workflow to test them quickly), then re-run this workflow."
+            exit 1
+          fi
+          echo "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          echo "CSC_LINK=$RUNNER_TEMP/developer-id.p12" >> "$GITHUB_ENV"
+          echo "APPLE_API_KEY_ID=$KEY_ID" >> "$GITHUB_ENV"
+          echo "APPLE_API_ISSUER=$ISSUER" >> "$GITHUB_ENV"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "Code signing and notarization: enabled"
 
       - name: Build
         run: npm run dist
         env:
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
 
+      # Always runs: a release that isn't signed, notarized and stapled stops here.
       - name: Verify signature and notarization
-        if: env.SILT_SIGNED == '1'
         run: |
-          for app in dist/mac*/Silt.app; do
+          set -euo pipefail
+          shopt -s nullglob
+          apps=(dist/mac*/Silt.app)
+          if [ "${#apps[@]}" -eq 0 ]; then
+            echo "::error::No Silt.app found in dist/ to verify."
+            exit 1
+          fi
+          for app in "${apps[@]}"; do
             echo "== $app"
             codesign --verify --deep --strict --verbose=2 "$app"
-            if [ "$SILT_NOTARIZED" = "1" ]; then
-              xcrun stapler validate "$app"
-              spctl --assess --type execute --verbose=2 "$app"
-            fi
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose=2 "$app"
           done
 
       # Version-less copies give permanent "latest" download links:

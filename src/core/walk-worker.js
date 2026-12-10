@@ -8,22 +8,15 @@
  */
 const { parentPort, workerData } = require('worker_threads');
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
+const { walk: walkTree } = require('./walk');
 
-const { mode, roots, minBytes = 0, limit = 500, skip = [], skipNames = [] } = workerData;
+const { mode, roots, minBytes = 0, limit = 500, skip = [], skipNames = [], enterPackages = false } = workerData;
 
 // Cancellation is done by terminating the worker from the main thread (the
 // walk is synchronous, so a message listener would never get a chance to run —
 // and would keep the thread alive after it finishes).
 const cancelled = false;
-
-const skipSet = new Set(skip);
-// Folder names never worth descending into for big-file searches (e.g. node_modules).
-const skipNameSet = new Set(skipNames);
-// Never descend into these: other volumes, the sealed system, virtual filesystems,
-// and cloud-backed folders where reading file contents could trigger downloads.
-const ALWAYS_SKIP = ['/System', '/Volumes', '/dev', '/private/var/vm', '/private/var/db', '/cores', '/Network'];
 
 let filesSeen = 0;
 let bytesSeen = 0;
@@ -36,50 +29,20 @@ function progress(current, extra = {}) {
   parentPort.postMessage({ type: 'progress', filesSeen, bytesSeen, current, ...extra });
 }
 
-function allocated(st) {
-  return st.blocks > 0 ? st.blocks * 512 : 0;
-}
-
-/** Iterative depth-first walk. Calls onFile(fullPath, stat) for regular files. */
+/**
+ * Walk one root (see walk.js: never inside packages such as Photos or Final Cut
+ * libraries, never onto another disk). Calls onFile(fullPath, stat, bytes).
+ */
 function walk(root, onFile) {
-  const stack = [root];
-  const seenInodes = new Set();
-  while (stack.length && !cancelled) {
-    const dir = stack.pop();
-    if (skipSet.has(dir) || ALWAYS_SKIP.includes(dir)) continue;
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    progress(dir);
-    for (const e of entries) {
-      const full = path.join(dir, e.name);
-      if (e.isSymbolicLink()) continue;
-      if (e.isDirectory()) {
-        if (!skipNameSet.has(e.name)) stack.push(full);
-        continue;
-      }
-      if (!e.isFile()) continue;
-      let st;
-      try {
-        st = fs.lstatSync(full);
-      } catch {
-        continue;
-      }
-      // Hard links share storage; only count each inode once.
-      if (st.nlink > 1) {
-        const key = `${st.dev}:${st.ino}`;
-        if (seenInodes.has(key)) continue;
-        seenInodes.add(key);
-      }
+  walkTree(
+    root,
+    (full, st, bytes) => {
       filesSeen++;
-      const bytes = allocated(st);
       bytesSeen += bytes;
       onFile(full, st, bytes);
-    }
-  }
+    },
+    { skip, skipNames, enterPackages: mode === 'large' && enterPackages, onDir: (dir) => progress(dir), isCancelled: () => cancelled },
+  );
 }
 
 function largeFiles() {

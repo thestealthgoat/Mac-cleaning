@@ -1,6 +1,6 @@
 # Signing and notarizing Silt
 
-Signed **and** notarized builds open with a normal double-click: no Gatekeeper warning, no “Open Anyway”. The release workflow does both automatically once five repository secrets exist. Without them it still builds, just unsigned.
+Signed **and** notarized builds open with a normal double-click: no Gatekeeper warning, no “Open Anyway”. The release workflow does both automatically once five repository secrets exist. Without them the release fails on purpose instead of publishing an unsigned build.
 
 You need an [Apple Developer Program](https://developer.apple.com/programs/) membership.
 

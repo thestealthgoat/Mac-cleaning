@@ -7,6 +7,38 @@ const { CATALOG } = require('./catalog');
 const { checkTrashable } = require('./paths');
 const { resolveEntryPaths } = require('./hidden');
 const { allocated } = require('./size');
+const { packageAncestor } = require('./packages');
+
+/**
+ * checkTrashable, plus: never a single item from inside a macOS package (a
+ * photo inside a Photos library, a file inside an app or a Final Cut library).
+ * Whole packages can still be named.
+ */
+function checkCleanable(p, home = os.homedir()) {
+  const check = checkTrashable(p, home);
+  if (!check.ok) return check;
+  const pkg = packageAncestor(p);
+  if (pkg) {
+    return { ok: false, reason: `It is inside “${path.basename(pkg)}”. Silt never removes single items from inside an app or library, because that can break it.`, insidePackage: pkg };
+  }
+  return check;
+}
+
+/**
+ * Duplicate sets where the selection would leave no copy behind.
+ * `sets` are arrays of paths (every copy of one file); a copy counts as kept
+ * when it is not selected and still exists. Returns the sets that would lose
+ * every copy.
+ */
+function setsLosingEveryCopy(selected, sets, { exists = (p) => fs.existsSync(p) } = {}) {
+  const chosen = new Set(selected);
+  const out = [];
+  for (const set of sets) {
+    if (!Array.isArray(set) || !set.some((p) => chosen.has(p))) continue;
+    if (!set.some((p) => !chosen.has(p) && exists(p))) out.push(set);
+  }
+  return out;
+}
 
 /**
  * Everything Silt removes goes to the Trash — never `rm`. The caller injects
@@ -16,7 +48,7 @@ const { allocated } = require('./size');
 async function trashPaths(paths, { trashItem, home = os.homedir(), sizeHint } = {}) {
   const results = [];
   for (const p of paths) {
-    const check = checkTrashable(p, home);
+    const check = checkCleanable(p, home);
     if (!check.ok) {
       results.push({ path: p, ok: false, reason: check.reason });
       continue;
@@ -92,4 +124,4 @@ function planCatalogClean(itemId, { home = os.homedir(), now = Date.now(), fullD
   return { entry, targets: targets.filter((t) => checkTrashable(t, home).ok) };
 }
 
-module.exports = { trashPaths, planCatalogClean, summarizeResults, quickBytes };
+module.exports = { trashPaths, planCatalogClean, summarizeResults, quickBytes, checkCleanable, setsLosingEveryCopy };

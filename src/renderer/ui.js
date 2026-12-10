@@ -97,16 +97,26 @@ export function button(label, { kind = '', iconName, onClick, title, disabled } 
   );
 }
 
-/** Wrap an async click handler: disables the button while it runs. */
+/** Wrap an async click handler: disables the button while it runs, and shows any error. */
 export function busy(btn, fn) {
   return async (...args) => {
     btn.disabled = true;
     try {
       return await fn(...args);
+    } catch (err) {
+      errorToast(errorText(err));
+      return undefined;
     } finally {
       btn.disabled = false;
     }
   };
+}
+
+/** A readable message from an error thrown in the main process or the window. */
+export function errorText(err) {
+  const raw = err && err.message ? err.message : String(err ?? 'Something went wrong.');
+  // ipcRenderer.invoke prefixes errors with "Error invoking remote method 'x': Error: ".
+  return raw.replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^Error:\s*/, '') || 'Something went wrong.';
 }
 
 let toastTimer;
@@ -134,12 +144,18 @@ export function disclosure(row, toggle) {
   };
 }
 
-export function toast(msg, ms = 3200) {
+export function toast(msg, ms = 3200, { error = false } = {}) {
   const el = document.getElementById('toast');
   el.textContent = msg;
+  el.classList.toggle('error', error);
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/** A toast for something that failed: says so in words, and stays up longer. */
+export function errorToast(msg, ms = 9000) {
+  toast(/^(Couldn’t|Could not|Nothing was)/.test(msg) ? msg : `Couldn’t finish: ${msg}`, ms, { error: true });
 }
 
 export function cleanupToast(res) {

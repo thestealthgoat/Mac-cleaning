@@ -14,9 +14,9 @@ const uninstall = require('../core/uninstall');
 const { isWithin } = require('../core/paths');
 const { listDir, sizeOf } = require('../core/size');
 const { evaluate, grade } = require('../core/evaluate');
-const { trashPaths, planCatalogClean } = require('../core/cleanup');
+const { trashPaths, planCatalogClean, checkCleanable, setsLosingEveryCopy } = require('../core/cleanup');
 const { CATALOG } = require('../core/catalog');
-const { checkTrashable, HOME } = require('../core/paths');
+const { HOME } = require('../core/paths');
 const { formatBytes } = require('../core/format');
 const { buildMarkdownReport } = require('../core/report');
 const { run, pool } = require('../core/exec');
@@ -43,6 +43,7 @@ let lastByApp = null;
 let lastBreakdown = null; // measured disk breakdown + Applications folder contents
 let breakdownJob = null;
 let lastInstallerCopies = null;
+let lastDupeSets = null; // every copy of each file in the last Duplicates scan (paths), for the clean:paths guard
 const plans = new Map(); // appPath → last uninstall plan shown to the user
 const jobs = new Map();
 let jobSeq = 0;
@@ -53,6 +54,10 @@ const ALLOWED_COMMANDS = new Set([
   ...CATALOG.filter((e) => e.command).map((e) => e.command),
   'tmutil thinlocalsnapshots / 999999999999 4',
 ]);
+
+// What is true about undoing a move made with the administrator password
+// (uninstall.adminMoveScript renames the item and moves it with `mv`).
+const ADMIN_TRASH_NOTE = 'Items moved with your password go to the Trash with “(uninstalled …)” added to their name. Finder’s Put Back doesn’t work for them: to restore one, drag it back to where it was and enter your password.';
 
 // Dev builds get their own name so they can run next to an installed Silt
 // (separate single-instance lock and settings folder).
@@ -266,6 +271,7 @@ function getByApp(refresh = false) {
           limit(async () => {
             const a = o.appPath && installedApps.find((x) => x.path === o.appPath);
             if (a) o.icon = await uninstall.appIcon(a, iconDir).catch(() => null);
+            if (a?.nested) o.nested = true; // inside a folder in Applications: not uninstalled on its own
             // Which items Silt may move to the Trash from here (leftovers only).
             o.items = o.items.slice(0, 60).map((i) => leftoverStatus(o, i));
           }),
@@ -332,7 +338,8 @@ function registerIpc() {
 
   ipcMain.handle('dupes:scan', async (_e, { roots, minBytes }) => {
     const r = validRoots(roots);
-    return startWorker('dupes', {
+    lastDupeSets = null;
+    const res = await startWorker('dupes', {
       roots: r.length ? r : [HOME],
       minBytes: Math.max(1024, Number(minBytes) || 1e6),
       // Skip cloud-backed and app-private folders: hashing could download files or touch app databases.
@@ -344,6 +351,8 @@ function registerIpc() {
         ...protectedSkips(),
       ],
     });
+    if (Array.isArray(res.groups)) lastDupeSets = res.groups.map((g) => g.files.map((f) => f.path));
+    return res;
   });
 
   ipcMain.handle('projects:scan', async () => {
@@ -413,8 +422,8 @@ function registerIpc() {
       message: `Move ${chosen.length} ${format} plug-in${chosen.length === 1 ? '' : 's'} to the Trash? About ${formatBytes(total)}.`,
       detail: [
         `None of the apps Silt found (${hosts}) load ${format} plug-ins. If you use another plug-in host Silt doesn’t know about, cancel.`,
-        'Everything goes to the Trash, so you can put it back until you empty the Trash. Your other formats of the same plug-ins are kept.',
-        adminItems.length ? `${adminItems.length} item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it.` : null,
+        'Everything goes to the Trash, so you can drag it back until you empty the Trash. Your other formats of the same plug-ins are kept.',
+        adminItems.length ? `${adminItems.length} item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it. ${ADMIN_TRASH_NOTE}` : null,
       ].filter(Boolean).join('\n\n'),
     });
     if (!ok) return { cancelled: true };
@@ -489,6 +498,8 @@ function registerIpc() {
       limit: 100000,
       skip: protectedSkips(),
       skipNames: ['node_modules', '.git', 'scratch-workspaces', 'DerivedData', '.Trash', 'Caches'],
+      // Read-only matching: installed libraries can live inside bundles. Nothing found here is offered file by file.
+      enterPackages: true,
     });
     if (res.type !== 'done' || res.cancelled) return { cancelled: true };
     lastInstallerCopies = appsFolder.installerCopies(res.files, candidates);
@@ -506,9 +517,10 @@ function registerIpc() {
     if (!chosen.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
     const total = chosen.reduce((s, i) => s + i.bytes, 0);
     const names = chosen.slice(0, 8).map((i) => '• ' + i.path.replace(HOME, '~')).join('\n');
+    const needAdmin = chosen.some((i) => !uninstall.userCanMove(i.path));
     const ok = await confirm({
       message: chosen.length === 1 ? `Move “${path.basename(chosen[0].path)}” to the Trash? ${formatBytes(total)}.` : `Move ${chosen.length} folders to the Trash? ${formatBytes(total)}.`,
-      detail: `Silt couldn’t match ${chosen.length === 1 ? 'this folder' : 'these folders'} to an installed app. Command-line tools and apps kept outside Applications can look like this too, so check the names.\n\n${names}${chosen.length > 8 ? `\n…and ${chosen.length - 8} more` : ''}\n\nEverything goes to the Trash, so you can put it back until you empty the Trash.`,
+      detail: `Silt couldn’t match ${chosen.length === 1 ? 'this folder' : 'these folders'} to an installed app. Command-line tools and apps kept outside Applications can look like this too, so check the names.\n\n${names}${chosen.length > 8 ? `\n…and ${chosen.length - 8} more` : ''}\n\nEverything goes to the Trash, so you can drag it back until you empty the Trash.${needAdmin ? `\n\nSome of these need your administrator password. ${ADMIN_TRASH_NOTE}` : ''}`,
     });
     if (!ok) return { cancelled: true };
     const res = await trashWithAdmin(chosen, 'Silt needs your password to move leftover system files to the Trash.');
@@ -520,15 +532,17 @@ function registerIpc() {
 
   ipcMain.handle('apps:list', async (_e, { refresh } = {}) => {
     if (!installedApps || refresh) installedApps = await uninstall.listApps();
-    const sizes = await measureAll(installedApps.map((a) => a.path));
+    const sizes = await measureAll(installedApps.filter((a) => !a.nested).map((a) => a.path));
     const iconDir = path.join(app.getPath('userData'), 'app-icons');
     const limit = pool(6);
-    return Promise.all(installedApps.map((a) => limit(async () => ({ ...a, bytes: sizes.get(a.path)?.bytes ?? 0, icon: await uninstall.appIcon(a, iconDir).catch(() => null) }))));
+    // Apps inside folders (Setapp, DaVinci Resolve…) are known for System Data, but uninstalled with their folder.
+    const listed = installedApps.filter((a) => !a.nested);
+    return Promise.all(listed.map((a) => limit(async () => ({ ...a, bytes: sizes.get(a.path)?.bytes ?? 0, icon: await uninstall.appIcon(a, iconDir).catch(() => null) }))));
   });
 
   ipcMain.handle('uninstall:plan', async (_e, appPath) => {
     if (!installedApps) installedApps = await uninstall.listApps();
-    const target = installedApps.find((a) => a.path === appPath);
+    const target = installedApps.find((a) => a.path === appPath && !a.nested);
     if (!target) throw new Error('Unknown app');
     if (!pluginInventory) pluginInventory = await identifyInstalledPlugins();
     const fullDiskAccess = disk.hasFullDiskAccess();
@@ -555,10 +569,10 @@ function registerIpc() {
     const keptShared = kept.filter((i) => i.shared.length);
     const keptDocs = kept.filter((i) => i.category === 'documents');
     const adminItems = chosen.filter((i) => i.admin);
-    const lines = [`Frees about ${formatBytes(total)}. Everything goes to the Trash, so you can restore it until you empty the Trash.`];
+    const lines = [`Frees about ${formatBytes(total)}. Everything goes to the Trash, so you can drag it back until you empty the Trash.`];
     if (keptShared.length) lines.push(`Kept because other software uses it: ${keptShared.map((i) => path.basename(i.path)).slice(0, 4).join(', ')}${keptShared.length > 4 ? '…' : ''}.`);
     if (keptDocs.length) lines.push(`Your documents are kept: ${keptDocs.map((i) => i.path.replace(HOME, '~')).join(', ')}.`);
-    if (adminItems.length) lines.push(`${adminItems.length} system-level item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it.`);
+    if (adminItems.length) lines.push(`${adminItems.length} system-level item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it. ${ADMIN_TRASH_NOTE}`);
     const ok = await confirm({
       message: `Uninstall ${plan.app.name}? ${chosen.length} item${chosen.length === 1 ? '' : 's'}, ${formatBytes(total)}.`,
       detail: lines.join('\n\n'),
@@ -613,7 +627,7 @@ function registerIpc() {
     const { total, map } = await totalSize(targets);
     const ok = await confirm({
       message: `Move ${targets.length} item${targets.length === 1 ? '' : 's'} from “${entry.name}” to the Trash?`,
-      detail: `About ${formatBytes(total)}. Nothing is deleted permanently — you can restore from the Trash until you empty it.${
+      detail: `About ${formatBytes(total)}. Everything goes to the Trash, so you can drag it back until you empty the Trash.${
         entry.group === 'caches' ? '\n\nTip: quit open apps first so they do not recreate their caches immediately.' : ''
       }`,
     });
@@ -623,18 +637,32 @@ function registerIpc() {
     return res;
   });
 
-  ipcMain.handle('clean:paths', async (_e, paths) => {
+  // `opts.dupeSets` (Duplicates only): every copy of each file the selection touches.
+  ipcMain.handle('clean:paths', async (_e, paths, opts = {}) => {
     if (!Array.isArray(paths) || !paths.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
-    const allowed = paths.filter((p) => checkTrashable(p).ok);
-    const blocked = paths.length - allowed.length;
+    const checks = paths.map((p) => checkCleanable(p));
+    const allowed = paths.filter((_p, i) => checks[i].ok);
+    const insidePackages = checks.filter((c) => c.insidePackage).length;
+    const blocked = paths.length - allowed.length - insidePackages;
+    if (opts && opts.source === 'dupes') {
+      // Never every copy of a file: the sets the window sent, and the ones this process found itself.
+      const sent = Array.isArray(opts.dupeSets) ? opts.dupeSets.filter((set) => Array.isArray(set) && set.every((x) => typeof x === 'string')) : [];
+      const losing = setsLosingEveryCopy(allowed, [...sent, ...(lastDupeSets || [])]);
+      if (losing.length) {
+        const name = path.basename(losing[0][0]);
+        throw new Error(`Nothing was moved. Every copy of “${name}”${losing.length > 1 ? ` and ${losing.length - 1} other file${losing.length === 2 ? '' : 's'}` : ''} was selected. Keep at least one copy in each set.`);
+      }
+    }
     if (!allowed.length) return trashPaths(paths, { trashItem: () => Promise.reject(new Error('blocked')) });
     const { total, map } = await totalSize(allowed);
     const names = allowed.slice(0, 8).map((p) => '• ' + p.replace(HOME, '~')).join('\n');
+    const skipped = [
+      blocked ? `${blocked} protected item${blocked === 1 ? ' was' : 's were'} skipped.` : null,
+      insidePackages ? `${insidePackages} item${insidePackages === 1 ? ' is' : 's are'} inside an app or library (such as a Photos or Final Cut library) and ${insidePackages === 1 ? 'was' : 'were'} skipped, because removing single files from one can break it.` : null,
+    ].filter(Boolean);
     const ok = await confirm({
       message: `Move ${allowed.length} item${allowed.length === 1 ? '' : 's'} to the Trash?`,
-      detail: `${formatBytes(total)} total.\n\n${names}${allowed.length > 8 ? `\n…and ${allowed.length - 8} more` : ''}${
-        blocked ? `\n\n${blocked} protected item${blocked === 1 ? ' was' : 's were'} skipped.` : ''
-      }`,
+      detail: `${formatBytes(total)} total.\n\n${names}${allowed.length > 8 ? `\n…and ${allowed.length - 8} more` : ''}${skipped.length ? `\n\n${skipped.join('\n')}` : ''}`,
     });
     if (!ok) return { cancelled: true };
     const res = await trashPaths(paths, { trashItem: (p) => shell.trashItem(p), sizeHint: map });
@@ -662,10 +690,15 @@ function registerIpc() {
 
   ipcMain.handle('command:run', async (_e, command) => {
     if (!ALLOWED_COMMANDS.has(command)) throw new Error('Command not allowed');
+    const snapshots = command.startsWith('tmutil thinlocalsnapshots')
+      ? 'This removes local Time Machine snapshots. On a laptop that is often away from its backup disk, these snapshots may be your only recent backups. Only continue if your Time Machine backup is up to date or you don’t need to go back in time.\n\n'
+      : '';
     const ok = await confirm({
       message: 'Open Terminal and run this command?',
-      detail: `${command}\n\nTerminal commands delete for good. They don’t use the Trash, so this can’t be undone. You will see the command and its output in Terminal.`,
+      detail: `${command}\n\n${snapshots}Terminal commands delete for good. They don’t use the Trash, so this can’t be undone. You will see the command and its output in Terminal.`,
       okLabel: 'Open in Terminal',
+      // Cancel is the default button: these commands can't be undone.
+      destructive: true,
     });
     if (!ok) return { cancelled: true };
     const script = `tell application "Terminal"\n activate\n do script ${JSON.stringify(command)}\nend tell`;

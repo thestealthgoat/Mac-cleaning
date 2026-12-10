@@ -1,4 +1,4 @@
-import { h, bytes, icon, button, busy, toast, viewHead, safetyPill, tilde, cleanupToast, disclosure } from '../ui.js';
+import { h, bytes, icon, button, busy, toast, errorToast, viewHead, safetyPill, tilde, cleanupToast, disclosure } from '../ui.js';
 import { fdaBanner } from './overview.js';
 import { changesCard, deltaMap, deltaTag, regrowthNote } from './history.js';
 import { byAppView } from './byapp.js';
@@ -23,7 +23,7 @@ export function renderHidden(ctx) {
   );
   const head = viewHead(
     'System Data',
-    'The places macOS and apps quietly fill up — the stuff Storage settings lumps into “System Data”. Everything Silt removes goes to the Trash first.',
+    'The places macOS and apps quietly fill up — the stuff Storage settings lumps into “System Data”. Silt’s cleanups go to the Trash first; Terminal commands say plainly that they can’t be undone.',
     mode.view === 'location' ? rescan : null,
   );
   if (mode.view === 'app') return h('div', {}, head, h('div', { class: 'toolbar' }, switcher), o && !o.fullDiskAccess ? fdaBanner(api) : null, byAppView(ctx));
@@ -113,7 +113,7 @@ function systemCard(ctx) {
           'div',
           { class: 'desc' },
           snaps.length
-            ? `${tm.length} Time Machine, ${os.length} macOS update snapshot${os.length === 1 ? '' : 's'}. Snapshots pin deleted files on disk; macOS does not report their size. Update snapshots are removed by macOS after updating.`
+            ? `${tm.length} Time Machine, ${os.length} macOS update snapshot${os.length === 1 ? '' : 's'}. Snapshots pin deleted files on disk; macOS does not report their size. Update snapshots are removed by macOS after updating.${tm.length ? ' Time Machine snapshots may be a laptop’s only recent backups, so thin them only if your backup disk is up to date.' : ''}`
             : 'No local snapshots.',
           tm.length
             ? h(
@@ -234,7 +234,7 @@ function itemActions(item, ctx) {
       if (res?.ok) {
         toast(`Emptied the Trash — ${bytes(res.bytes)} freed.`);
         ctx.runHiddenScan();
-      } else if (res?.error) toast(`Couldn’t empty the Trash: ${res.error}`);
+      } else if (res?.error) errorToast(`Couldn’t empty the Trash: ${res.error}`);
     });
     acts.push(b);
   } else if (item.paths[0]) {

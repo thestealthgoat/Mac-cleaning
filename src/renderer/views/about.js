@@ -44,8 +44,9 @@ export function renderAbout(ctx) {
         h(
           'ul',
           {},
-          h('li', {}, 'Nothing is deleted permanently. Every cleanup moves items to the Trash, where you can put them back.'),
-          h('li', {}, 'Only “Empty Trash” is permanent, and it always asks first.'),
+          h('li', {}, 'Cleanups move items to the Trash, so you can drag them back until you empty it. Items moved with your administrator password are renamed in the Trash, and Finder’s Put Back doesn’t work for them: drag them back by hand.'),
+          h('li', {}, '“Empty Trash” and the Terminal commands for tool-managed data are permanent. Silt asks first, and says so.'),
+          h('li', {}, 'Silt never removes single files from inside an app or a library such as Photos, Final Cut or Logic.'),
           h('li', {}, 'System folders, iCloud Drive, Mail, Messages, Keychains and Preferences are on a hard-coded deny list.'),
           h('li', {}, 'Tool-managed data (Docker, simulators, Homebrew, npm…) is reclaimed with the tool’s own command, shown to you in Terminal.'),
           h('li', {}, 'No telemetry, no accounts, and nothing about your files ever leaves your Mac. The only network request is checking GitHub for a newer version, which you can turn off. Scan history is kept in Silt’s own folder on this Mac, and you can clear it from System Data.'),

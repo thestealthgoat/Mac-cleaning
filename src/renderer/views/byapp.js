@@ -121,6 +121,7 @@ function membersText(o) {
 }
 
 function primaryAction(o, ctx) {
+  if (o.kind === 'app' && o.appPath && o.nested) return button('Show in Finder', { kind: 'small', title: 'This app is inside a folder in Applications', onClick: () => ctx.api.reveal(o.appPath) });
   if (o.kind === 'app' && o.appPath) return button('Uninstall…', { kind: 'small', onClick: () => ctx.go('uninstall', { uninstallTarget: o.appPath }) });
   if (o.kind === 'plugins') return button('Review plug-ins', { kind: 'small', onClick: () => ctx.go('projects', { projectsTab: 'plugins' }) });
   if (o.kind === 'leftover') return null; // chosen per folder below
@@ -210,6 +211,6 @@ function leftoverList(o, ctx) {
         ),
       ),
     ),
-    h('div', { class: 'leftover-bar' }, h('span', { class: 'faint' }, 'Selected folders go to the Trash, so you can put them back until you empty it.'), move),
+    h('div', { class: 'leftover-bar' }, h('span', { class: 'faint' }, 'Selected folders go to the Trash, so you can drag them back until you empty it.'), move),
   );
 }

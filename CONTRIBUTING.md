@@ -37,7 +37,7 @@ Guidelines:
 
 ## Safety rules for code changes
 
-- Never call `fs.rm`/`unlink` on user data. All removals go through `trashPaths()` in `src/core/cleanup.js`, which runs `checkTrashable()`.
+- Never call `fs.rm`/`unlink` on user data. All removals go through `trashPaths()` in `src/core/cleanup.js`, which runs `checkCleanable()`: the deny list in `checkTrashable()` plus the rule that nothing is removed from inside a macOS package.
 - The renderer must never supply paths for catalog cleanups or commands; the main process re-resolves them from the catalog.
 - Without Full Disk Access, never read inside `~/Library/Containers` or `~/Library/Group Containers` — macOS blocks the read on a permission prompt.
 - Keep `src/core` free of Electron imports so it stays unit-testable.

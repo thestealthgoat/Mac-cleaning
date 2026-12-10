@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const u = require('../src/core/uninstall');
+const attribution = require('../src/core/attribution');
 const { makeTree, rm } = require('./helpers');
 
 function fakeApp(home, name, id, extra = {}) {
@@ -110,6 +111,58 @@ test('the move script quotes awkward names and really moves files (run without a
     const trashed = fs.readdirSync(path.join(home, '.Trash'));
     assert.equal(trashed.length, 1);
     assert.ok(trashed[0].startsWith(`it's "odd" \\ name (uninstalled`));
+  } finally {
+    rm(home);
+  }
+});
+
+test('apps inside folders in Applications are indexed, marked nested, and listed once', () => {
+  const home = makeTree({
+    'Applications/Tool.app/Contents/Info.plist': 10,
+    'Applications/Utilities/Helper.app/Contents/Info.plist': 10,
+    'Applications/DaVinci Resolve/DaVinci Resolve.app/Contents/Info.plist': 10,
+    'Applications/Setapp/CleanShot X.app/Contents/Info.plist': 10,
+    'Applications/Vendor/Tools/TooDeep.app/Contents/Info.plist': 10, // three levels down: not searched
+    'Applications/Samples/kit.wav': 10,
+  });
+  try {
+    const roots = [path.join(home, 'Applications'), path.join(home, 'Applications', 'Utilities')];
+    const found = u.appBundlePaths({ home, roots }).map((a) => [path.relative(home, a.path), a.nested]).sort();
+    assert.deepEqual(found, [
+      ['Applications/DaVinci Resolve/DaVinci Resolve.app', true],
+      ['Applications/Setapp/CleanShot X.app', true],
+      ['Applications/Tool.app', false],
+      ['Applications/Utilities/Helper.app', false],
+    ]);
+  } finally {
+    rm(home);
+  }
+});
+
+test('a nested app keeps its support data from looking like a leftover', () => {
+  const home = makeTree({ 'Applications/DaVinci Resolve/DaVinci Resolve.app/Contents/Info.plist': 10 });
+  try {
+    const roots = [path.join(home, 'Applications')];
+    const support = path.join(home, 'Library/Application Support/com.blackmagic-design.DaVinciResolve');
+    const units = [{ path: support, bytes: 5e9 }];
+    const owner = (apps) => attribution.attribute({ apps, appFiles: new Map(), units }).owners.find((o) => o.items.some((i) => i.path === support));
+    // Before: only top-level apps were known, so Resolve's data had no owner.
+    assert.equal(owner([]).kind, 'leftover');
+    const apps = u.appBundlePaths({ home, roots }).map((b) => ({ path: b.path, id: 'com.blackmagic-design.DaVinciResolve', name: 'DaVinci Resolve', fileName: 'DaVinci Resolve', nested: b.nested }));
+    assert.equal(apps.length, 1);
+    const o = owner(apps);
+    assert.equal(o.kind, 'app');
+    assert.equal(o.appPath, apps[0].path);
+  } finally {
+    rm(home);
+  }
+});
+
+test('checkUninstallable ignores letter case for protected locations', () => {
+  const home = makeTree({ 'Library/Keychains/login.keychain-db': 10 });
+  try {
+    assert.equal(u.checkUninstallable(path.join(home, 'library/keychains/login.keychain-db'), home).ok, false);
+    assert.equal(u.checkUninstallable('/system/Library/x', home).ok, false);
   } finally {
     rm(home);
   }

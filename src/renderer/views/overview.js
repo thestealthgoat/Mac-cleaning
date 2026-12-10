@@ -1,10 +1,18 @@
-import { h, bytes, button, busy, toast, viewHead, cleanupToast } from '../ui.js';
+import { h, bytes, button, busy, toast, errorToast, viewHead, cleanupToast } from '../ui.js';
 import { changesCard } from './history.js';
 import { showFdaPrompt } from './fda-prompt.js';
 
 export function renderOverview(ctx) {
   const { api, state } = ctx;
   const o = state.overview;
+  if (!o && state.overviewError) {
+    return h(
+      'div',
+      {},
+      viewHead('Overview', 'Silt couldn’t read your disk.'),
+      h('div', { class: 'card empty' }, h('h3', {}, 'Couldn’t read your disk'), h('p', {}, state.overviewError), button('Try Again', { kind: 'primary', iconName: 'scan', onClick: () => ctx.start() })),
+    );
+  }
   if (!o) {
     return h(
       'div',
@@ -135,6 +143,15 @@ function findingsList(ctx) {
   const { api, state } = ctx;
   const o = state.overview;
   const findings = o.evaluation.findings;
+  if (state.hiddenError && !state.hidden && !state.hiddenScanning) {
+    return h(
+      'div',
+      { class: 'empty' },
+      h('h3', {}, 'The scan didn’t finish'),
+      h('p', {}, state.hiddenError),
+      button('Try Again', { kind: 'primary', iconName: 'scan', onClick: () => ctx.runHiddenScan() }),
+    );
+  }
   if (state.hiddenScanning && !state.hidden) {
     return h(
       'div',
@@ -186,6 +203,18 @@ function actionsFor(f, ctx) {
       const res = await api.cleanItem(a.itemId);
       cleanupToast(res);
       if (res && !res.cancelled) ctx.runHiddenScan();
+    });
+    return [button('Details', { kind: 'ghost small', onClick: () => ctx.go('hidden', { focusItem: f.itemId }) }), b];
+  }
+  if (a.type === 'empty-trash') {
+    // Same path as System Data › Trash: Finder empties it, after Silt asks.
+    const b = button('Empty Trash…', { kind: 'small danger', iconName: 'trash' });
+    b.onclick = busy(b, async () => {
+      const res = await api.emptyTrash();
+      if (res?.ok) {
+        toast(`Emptied the Trash — ${bytes(res.bytes)} freed.`);
+        ctx.runHiddenScan();
+      } else if (res?.error) errorToast(`Couldn’t empty the Trash: ${res.error}`);
     });
     return [button('Details', { kind: 'ghost small', onClick: () => ctx.go('hidden', { focusItem: f.itemId }) }), b];
   }

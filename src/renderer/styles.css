@@ -955,6 +955,10 @@ input[type='checkbox'] {
   opacity: 1;
   transform: translateX(-50%);
 }
+.toast.error {
+  border-left: 4px solid var(--bad);
+  padding-left: 13px;
+}
 .prose {
   max-width: 680px;
   color: var(--text-2);

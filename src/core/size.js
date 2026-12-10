@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { run, pool } = require('./exec');
+const { PACKAGE_RE } = require('./packages');
 
 const limit = pool(4);
 
@@ -10,7 +11,6 @@ const limit = pool(4);
 // triggers a blocking macOS privacy prompt (App Data protection).
 const PROTECTED_NAMES = ['Containers', 'Group Containers'];
 
-const PACKAGE_RE = /\.(app|photoslibrary|fcpbundle|imovielibrary|logicx|band|bundle|framework|xcarchive|musiclibrary|tvlibrary|sparsebundle|vmwarevm|pvm|utm|plugin|component|vst3)$/i;
 
 function allocated(st) {
   // st.blocks is in 512-byte units; fall back to logical size if unavailable.
