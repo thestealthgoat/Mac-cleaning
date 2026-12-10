@@ -9,7 +9,7 @@
  *   name      short label
  *   group     caches | developer | apple | apps | system | user
  *   paths     one or more paths; `~` and `*` wildcards are allowed
- *   safety    'safe'   — regenerated automatically; removing it is harmless
+ *   safety    'safe'   — regenerated automatically; fine to remove in normal use
  *             'review' — your data or downloads; look before you remove
  *             'info'   — explained here but not removable from Silt
  *   action    'trash-contents' — move everything inside each path to the Trash
@@ -344,9 +344,9 @@ const CATALOG = [
     name: 'Mail downloads',
     group: 'apple',
     paths: ['~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads'],
-    safety: 'safe',
+    safety: 'review',
     action: 'trash-contents',
-    why: 'Copies of attachments you opened from Mail. The originals stay in your mailbox.',
+    why: 'Copies of attachments you opened from Mail. The originals stay in your mailbox, unless the message was deleted or the account removed — and if you edited an attachment you opened, your changes may only be in this copy. Look before you remove.',
   },
   {
     id: 'mail-data',
@@ -485,9 +485,9 @@ const CATALOG = [
     name: 'Installers in Downloads',
     group: 'user',
     paths: ['~/Downloads/*.dmg', '~/Downloads/*.pkg', '~/Downloads/*.iso', '~/Downloads/*.xip'],
-    safety: 'safe',
+    safety: 'review',
     action: 'trash-paths',
-    why: 'Disk images and installer packages you have probably already installed.',
+    why: 'Disk images and installer packages, which you have often already installed. Some aren’t installers: a disk image can hold your own files or a backup, and an ISO can be the only copy of an operating system or old software. Look before you remove.',
   },
   {
     id: 'downloads',

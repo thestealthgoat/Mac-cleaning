@@ -210,6 +210,6 @@ function leftoverList(o, ctx) {
         ),
       ),
     ),
-    h('div', { class: 'leftover-bar' }, h('span', { class: 'faint' }, 'Selected folders go to the Trash, so you can put them back until you empty it.'), move),
+    h('div', { class: 'leftover-bar' }, h('span', { class: 'faint' }, 'Selected folders go to the Trash, so you can drag them back until you empty it.'), move),
   );
 }

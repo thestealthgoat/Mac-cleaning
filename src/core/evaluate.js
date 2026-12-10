@@ -89,7 +89,7 @@ function evaluate({ capacity, apfs, snapshots, hidden, fullDiskAccess = true, ap
       id: 'tm-snapshots',
       severity: tm.length > 5 ? 'warning' : 'info',
       title: `${tm.length} local Time Machine snapshot${tm.length === 1 ? '' : 's'}`,
-      detail: 'Snapshots keep deleted files on disk until they expire (24 h) or space runs low. Their size is not reported by macOS, but they are a classic cause of runaway System Data.',
+      detail: 'Snapshots keep deleted files on disk until they expire (24 h) or space runs low. Their size is not reported by macOS, but they are a classic cause of runaway System Data. On a laptop that is often away from its backup disk, they may be your only recent backups, so thin them only if your Time Machine backup is up to date.',
       action: { type: 'command', command: 'tmutil thinlocalsnapshots / 999999999999 4' },
     });
   }

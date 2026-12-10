@@ -38,3 +38,10 @@ test('cleanable catalog paths are never protected locations', () => {
     }
   }
 });
+
+test('Mail downloads and installer disk images are labelled Review, not Safe', () => {
+  const { CATALOG } = require('../src/core/catalog');
+  for (const id of ['mail-downloads', 'downloads-installers']) {
+    assert.equal(CATALOG.find((e) => e.id === id).safety, 'review', id);
+  }
+});

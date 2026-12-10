@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Find out where your Mac’s storage actually went — including the bloated “System Data”.</b><br/>
-  Free, open-source, private. Nothing leaves your Mac, and nothing is deleted without going through the Trash.
+  Free, open-source, private. Nothing leaves your Mac, and Silt’s cleanups go to the Trash first.
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ macOS’s Storage settings dump everything they can’t classify into one big gr
 ## Features
 
 - **Storage health score** — a 0–100 evaluation of your disk with a ranked list of what to do about it.
-- **System Data, explained** — 50+ known locations measured and grouped:
+- **System Data, explained** — 47 known locations measured and grouped:
   - App caches, logs, crash reports, browser and Electron (Slack, Discord, VS Code, Teams…) caches
   - Xcode DerivedData, archives, device support, iOS simulators and runtimes
   - Docker / OrbStack disk images, npm, pnpm, Yarn, Homebrew, pip, Conda, Gradle, Maven, Cargo, Go caches
@@ -53,23 +53,24 @@ macOS’s Storage settings dump everything they can’t classify into one big gr
 - **Smart Uninstall** — type an app’s name (or press ⌘U) and Silt finds the app plus its support data, caches, preferences, saved state, logs, background helpers and sandbox containers, with the space each one frees. The app list shows when each app was last used and can filter to apps unused for six months. Content shared with other installed software (e.g. Apple’s sound library used by Logic Pro *and* MainStage, or a vendor folder your plug-ins still need) is flagged and kept by default, and your own documents are never selected for you. System-owned files go to the Trash through macOS’s own password prompt.
 - **The parts macOS hides** — APFS volumes (Preboot, VM/swap, Recovery, Update), purgeable space, and local Time Machine / update snapshots.
 - **Explorer** — drill down through any folder with a live treemap; sizes stream in as they’re measured.
-- **Large Files** — the biggest files anywhere in your home folder, filterable by size and how long since they were touched.
-- **Duplicates** — byte-for-byte identical files (size → quick fingerprint → full SHA-256), with “keep oldest/newest” auto-select.
+- **Large Files** — the biggest files anywhere in your home folder, filterable by size and how long since they were touched. Files inside apps and libraries (Photos, Final Cut, Logic…) and on other disks are left out.
+- **Duplicates** — byte-for-byte identical files (size → quick fingerprint → full SHA-256), with “keep oldest/newest” auto-select in the sets shown. Files inside apps and libraries (Photos, Final Cut, Logic…) are never listed, and Silt refuses to move every copy of a file.
 - **Automatic updates** — new releases download in the background from GitHub and install when you restart Silt (signed builds only; can be turned off in About).
 - **Asks for Full Disk Access, once** — when Silt opens without it, a short prompt explains why, opens the right Settings pane, waits for the switch, and offers to restart. “Not now” or “Don’t ask again” are always there; About has the same controls.
 - **Export report** — a shareable Markdown storage report (paths shown as `~`, so your username isn’t leaked).
 
 ## Safety model
 
-Silt is designed so you can’t hurt your Mac with it:
+Silt is built to be careful, but any cleanup can remove something you wanted, so look at what you select. Here is what Silt does to keep that risk low:
 
 | Rule | How |
 | --- | --- |
-| Nothing is deleted permanently | Every cleanup uses the macOS Trash (`shell.trashItem`). Only **Empty Trash** is permanent and it always asks first. |
-| System files are off limits | A hard-coded deny list in [`src/core/paths.js`](src/core/paths.js) blocks `/System`, `/usr`, Keychains, Preferences, iCloud Drive, cloud drives, Mail and Messages — checked in the main process for every single path. |
+| Cleanups go to the Trash | Every cleanup moves items to the macOS Trash (`shell.trashItem`), so you can drag them back until you empty it. Items Silt moves with your administrator password (system files during an uninstall, some plug-ins and leftovers) also go to the Trash, renamed, and Finder’s **Put Back** doesn’t work for them: drag them back by hand. **Empty Trash** and the Terminal commands for tool-managed data are permanent, and Silt asks first. |
+| System files are off limits | A hard-coded deny list in [`src/core/paths.js`](src/core/paths.js) blocks `/System`, `/usr`, Keychains, Preferences, iCloud Drive, cloud drives, Mail and Messages — checked in the main process for every single path, in any letter case and through symlinked folders. |
+| Libraries stay whole | Silt never removes a single file from inside an app or library (Photos, Final Cut, Logic, plug-ins…), and Large Files and Duplicates never look inside one. |
 | Tool-managed data uses the tool | Docker, simulators, Homebrew, npm, pnpm, Conda, Go… are reclaimed with their own command, opened visibly in Terminal. Silt only runs commands from its own catalog, and the confirmation says plainly that these commands don’t use the Trash. |
 | Your music stays put | Plug-in cleanup only offers plug-in formats none of your installed apps can load, never Audio Units, and only when it found at least one plug-in host. Folders that hold sound libraries (Kontakt, EXS, SFZ, UVI, samples) or music projects and rigs (Logic, MainStage, Ableton, Pro Tools…) are never offered as leftovers. |
-| Clear labels | Every item is tagged **Safe** (regenerates automatically), **Review** (your data — look first) or **Info** (explained, not removable from Silt). |
+| Clear labels | Every item is tagged **Safe** (regenerates automatically), **Review** (your data — look first) or **Info** (explained, not removable from Silt). Labels are Silt’s best judgement, not a guarantee. |
 | No surprise permission prompts | Without Full Disk Access, Silt skips the folders macOS protects (app containers, Mail, Messages) instead of triggering blocking prompts. |
 | Private | No analytics, no accounts; nothing about your files leaves your Mac. The only network request is the update check against this repo's GitHub Releases (switch it off in About). The renderer runs sandboxed with a strict CSP. |
 

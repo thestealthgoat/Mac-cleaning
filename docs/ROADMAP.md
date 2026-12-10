@@ -23,7 +23,7 @@ Common complaints about the category (Apple Community, Malwarebytes forums, Macw
 ## Where Silt is already ahead
 
 - **Free and MIT-licensed**: the whole app, not a free CLI with a paid GUI.
-- **System Data, explained by location**: 50+ places, APFS volumes (Preboot, VM, Recovery, Update), purgeable space and local snapshots, each with a plain-English "why".
+- **System Data, explained by location**: 47 places, APFS volumes (Preboot, VM, Recovery, Update), purgeable space and local snapshots, each with a plain-English "why".
 - **Knows what files belong to**: code projects with rebuildable folders, DAW sessions, MainStage and Gig Performer rigs, and plug-in vendors with their sound libraries. No competitor does this.
 - **Uninstall that knows about shared content**: keeps Apple's sound library when Logic still needs it, and keeps vendor folders that other plug-ins use. Your documents are never pre-selected.
 - **Everything goes to the Trash**, with root-owned items moved through macOS's own password prompt.

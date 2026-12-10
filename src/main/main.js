@@ -55,6 +55,10 @@ const ALLOWED_COMMANDS = new Set([
   'tmutil thinlocalsnapshots / 999999999999 4',
 ]);
 
+// What is true about undoing a move made with the administrator password
+// (uninstall.adminMoveScript renames the item and moves it with `mv`).
+const ADMIN_TRASH_NOTE = 'Items moved with your password go to the Trash with “(uninstalled …)” added to their name. Finder’s Put Back doesn’t work for them: to restore one, drag it back to where it was and enter your password.';
+
 // Dev builds get their own name so they can run next to an installed Silt
 // (separate single-instance lock and settings folder).
 app.setName(app.isPackaged ? 'Silt' : 'Silt Dev');
@@ -417,8 +421,8 @@ function registerIpc() {
       message: `Move ${chosen.length} ${format} plug-in${chosen.length === 1 ? '' : 's'} to the Trash? About ${formatBytes(total)}.`,
       detail: [
         `None of the apps Silt found (${hosts}) load ${format} plug-ins. If you use another plug-in host Silt doesn’t know about, cancel.`,
-        'Everything goes to the Trash, so you can put it back until you empty the Trash. Your other formats of the same plug-ins are kept.',
-        adminItems.length ? `${adminItems.length} item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it.` : null,
+        'Everything goes to the Trash, so you can drag it back until you empty the Trash. Your other formats of the same plug-ins are kept.',
+        adminItems.length ? `${adminItems.length} item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it. ${ADMIN_TRASH_NOTE}` : null,
       ].filter(Boolean).join('\n\n'),
     });
     if (!ok) return { cancelled: true };
@@ -512,9 +516,10 @@ function registerIpc() {
     if (!chosen.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
     const total = chosen.reduce((s, i) => s + i.bytes, 0);
     const names = chosen.slice(0, 8).map((i) => '• ' + i.path.replace(HOME, '~')).join('\n');
+    const needAdmin = chosen.some((i) => !uninstall.userCanMove(i.path));
     const ok = await confirm({
       message: chosen.length === 1 ? `Move “${path.basename(chosen[0].path)}” to the Trash? ${formatBytes(total)}.` : `Move ${chosen.length} folders to the Trash? ${formatBytes(total)}.`,
-      detail: `Silt couldn’t match ${chosen.length === 1 ? 'this folder' : 'these folders'} to an installed app. Command-line tools and apps kept outside Applications can look like this too, so check the names.\n\n${names}${chosen.length > 8 ? `\n…and ${chosen.length - 8} more` : ''}\n\nEverything goes to the Trash, so you can put it back until you empty the Trash.`,
+      detail: `Silt couldn’t match ${chosen.length === 1 ? 'this folder' : 'these folders'} to an installed app. Command-line tools and apps kept outside Applications can look like this too, so check the names.\n\n${names}${chosen.length > 8 ? `\n…and ${chosen.length - 8} more` : ''}\n\nEverything goes to the Trash, so you can drag it back until you empty the Trash.${needAdmin ? `\n\nSome of these need your administrator password. ${ADMIN_TRASH_NOTE}` : ''}`,
     });
     if (!ok) return { cancelled: true };
     const res = await trashWithAdmin(chosen, 'Silt needs your password to move leftover system files to the Trash.');
@@ -561,10 +566,10 @@ function registerIpc() {
     const keptShared = kept.filter((i) => i.shared.length);
     const keptDocs = kept.filter((i) => i.category === 'documents');
     const adminItems = chosen.filter((i) => i.admin);
-    const lines = [`Frees about ${formatBytes(total)}. Everything goes to the Trash, so you can restore it until you empty the Trash.`];
+    const lines = [`Frees about ${formatBytes(total)}. Everything goes to the Trash, so you can drag it back until you empty the Trash.`];
     if (keptShared.length) lines.push(`Kept because other software uses it: ${keptShared.map((i) => path.basename(i.path)).slice(0, 4).join(', ')}${keptShared.length > 4 ? '…' : ''}.`);
     if (keptDocs.length) lines.push(`Your documents are kept: ${keptDocs.map((i) => i.path.replace(HOME, '~')).join(', ')}.`);
-    if (adminItems.length) lines.push(`${adminItems.length} system-level item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it.`);
+    if (adminItems.length) lines.push(`${adminItems.length} system-level item${adminItems.length === 1 ? '' : 's'} need your administrator password; macOS will ask for it. ${ADMIN_TRASH_NOTE}`);
     const ok = await confirm({
       message: `Uninstall ${plan.app.name}? ${chosen.length} item${chosen.length === 1 ? '' : 's'}, ${formatBytes(total)}.`,
       detail: lines.join('\n\n'),
@@ -619,7 +624,7 @@ function registerIpc() {
     const { total, map } = await totalSize(targets);
     const ok = await confirm({
       message: `Move ${targets.length} item${targets.length === 1 ? '' : 's'} from “${entry.name}” to the Trash?`,
-      detail: `About ${formatBytes(total)}. Nothing is deleted permanently — you can restore from the Trash until you empty it.${
+      detail: `About ${formatBytes(total)}. Everything goes to the Trash, so you can drag it back until you empty the Trash.${
         entry.group === 'caches' ? '\n\nTip: quit open apps first so they do not recreate their caches immediately.' : ''
       }`,
     });
@@ -682,10 +687,15 @@ function registerIpc() {
 
   ipcMain.handle('command:run', async (_e, command) => {
     if (!ALLOWED_COMMANDS.has(command)) throw new Error('Command not allowed');
+    const snapshots = command.startsWith('tmutil thinlocalsnapshots')
+      ? 'This removes local Time Machine snapshots. On a laptop that is often away from its backup disk, these snapshots may be your only recent backups. Only continue if your Time Machine backup is up to date or you don’t need to go back in time.\n\n'
+      : '';
     const ok = await confirm({
       message: 'Open Terminal and run this command?',
-      detail: `${command}\n\nTerminal commands delete for good. They don’t use the Trash, so this can’t be undone. You will see the command and its output in Terminal.`,
+      detail: `${command}\n\n${snapshots}Terminal commands delete for good. They don’t use the Trash, so this can’t be undone. You will see the command and its output in Terminal.`,
       okLabel: 'Open in Terminal',
+      // Cancel is the default button: these commands can't be undone.
+      destructive: true,
     });
     if (!ok) return { cancelled: true };
     const script = `tell application "Terminal"\n activate\n do script ${JSON.stringify(command)}\nend tell`;
