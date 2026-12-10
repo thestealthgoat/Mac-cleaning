@@ -244,9 +244,11 @@ const NEVER = ['/System', '/usr', '/bin', '/sbin', '/private/etc', '/private/var
 
 function checkUninstallable(p, home = os.homedir()) {
   if (typeof p !== 'string' || !path.isAbsolute(p) || path.resolve(p) !== p) return { ok: false, reason: 'Invalid path.' };
-  if (NEVER.some((n) => isWithin(p, n))) return { ok: false, reason: 'System location.' };
+  // Letter case is ignored: the Mac's startup disk treats ~/library/keychains as ~/Library/Keychains.
+  const within = (child, parent) => isWithin(child.toLowerCase(), parent.toLowerCase());
+  if (NEVER.some((n) => within(p, n))) return { ok: false, reason: 'System location.' };
   for (const keep of ['Keychains', 'Mobile Documents', 'CloudStorage', 'Mail', 'Messages']) {
-    if (isWithin(p, path.join(home, 'Library', keep))) return { ok: false, reason: 'Protected location.' };
+    if (within(p, path.join(home, 'Library', keep))) return { ok: false, reason: 'Protected location.' };
   }
   if (!uninstallAllowlist(home).some((re) => re.test(p))) return { ok: false, reason: 'Not a recognised app location.' };
   if (!exists(p)) return { ok: false, reason: 'Already gone.' };

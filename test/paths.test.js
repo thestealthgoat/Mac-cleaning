@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
 const path = require('path');
 const { expandHome, expandGlob, isWithin, checkTrashable, segmentToRegExp } = require('../src/core/paths');
 const { makeTree, rm } = require('./helpers');
@@ -80,4 +81,29 @@ test('checkTrashable allows whole apps but not files inside them', () => {
   // /Applications/Safari.app exists on every Mac but is on the sealed system volume via firmlink;
   // we only assert the shape rule here.
   assert.equal(checkTrashable('/Applications/Safari.app/Contents', '/Users/nobody-here').ok, false);
+});
+
+test('the deny list ignores letter case (macOS disks usually do too)', () => {
+  const home = makeTree({ 'Library/Keychains/login.keychain-db': 10, 'Library/Caches/x/y': 10, 'Documents/a.txt': 10 });
+  try {
+    assert.equal(checkTrashable(path.join(home, 'library/keychains/login.keychain-db'), home).ok, false);
+    assert.equal(checkTrashable(path.join(home, 'LIBRARY/Preferences/com.x.plist'), home).ok, false);
+    assert.equal(checkTrashable(path.join(home, 'documents'), home).ok, false, 'protected folder in another case');
+    assert.equal(checkTrashable('/system/Library/CoreServices', home).ok, false);
+    assert.equal(checkTrashable(path.join(home, 'Library/Caches/x'), home).ok, true);
+  } finally {
+    rm(home);
+  }
+});
+
+test('the deny list also applies through symlinked folders', () => {
+  const home = makeTree({ 'Library/Keychains/login.keychain-db': 10, 'Library/Caches/': 0 });
+  try {
+    fs.symlinkSync(path.join(home, 'Library/Keychains'), path.join(home, 'Library/Caches/sneaky'));
+    assert.equal(checkTrashable(path.join(home, 'Library/Caches/sneaky/login.keychain-db'), home).ok, false);
+    // The link itself can still go (moving a link doesn't touch what it points to).
+    assert.equal(checkTrashable(path.join(home, 'Library/Caches/sneaky'), home).ok, true);
+  } finally {
+    rm(home);
+  }
 });
