@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme, clipboard, Notification } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -30,8 +30,11 @@ const attribution = require('../core/attribution');
 const appsFolder = require('../core/apps-folder');
 const { breakdown } = require('../core/breakdown');
 const { protectedContent } = require('../core/content-guard');
+const assistant = require('./assistant');
 
 const isDev = process.argv.includes('--dev');
+// `Silt --mcp`: started by the Claude desktop app as a local connector. No window, no single-instance lock.
+const MCP_MODE = process.argv.includes('--mcp');
 let win;
 let lastHidden = null;
 let lastProjects = null;
@@ -111,7 +114,7 @@ function createWindow() {
 }
 
 // One window, one instance: a second launch just focuses the existing window.
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!MCP_MODE && !app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => {
   if (win) {
     if (win.isMinimized()) win.restore();
@@ -158,11 +161,17 @@ function logCleanup(entry) {
 app.whenReady().then(() => {
   settings = Settings.create(app.getPath('userData'));
   historyFile = path.join(app.getPath('userData'), 'history.json');
+  if (MCP_MODE) {
+    app.dock?.hide();
+    assistant.runConnector({ app, ctx: assistantContext() }).then(() => app.quit());
+    return;
+  }
   updater = createUpdater({ settings, send, getWindow: () => win });
   setupAboutPanel();
   buildMenu({ send, isDev, onCheckUpdates: () => updater.check({ interactive: true }) });
   if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '..', '..', 'build', 'icon.png'));
   registerIpc();
+  assistant.startChatService({ app, ipcMain, send, getWindow: () => win, ctx: assistantContext(), Notification });
   createWindow();
   updater.schedule();
   app.on('activate', () => {
@@ -170,7 +179,9 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => {
+  if (!MCP_MODE) app.quit();
+});
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -286,32 +297,68 @@ function getByApp(refresh = false) {
   return byAppJob;
 }
 
-function registerIpc() {
-  ipcMain.handle('system:overview', async () => {
-    const [machine, capacity, apfs, snapshots] = await Promise.all([
-      disk.machine(),
-      disk.capacity(),
-      disk.apfsVolumes(),
-      disk.localSnapshots(),
-    ]);
-    const fullDiskAccess = disk.hasFullDiskAccess();
-    const evaluation = evaluate({ capacity, apfs, snapshots, hidden: lastHidden, fullDiskAccess, appsFolder: lastBreakdown });
-    return { machine, capacity, apfs, snapshots, fullDiskAccess, home: HOME, evaluation, grade: grade(evaluation.score), hidden: lastHidden };
-  });
+async function getOverview() {
+  const [machine, capacity, apfs, snapshots] = await Promise.all([
+    disk.machine(),
+    disk.capacity(),
+    disk.apfsVolumes(),
+    disk.localSnapshots(),
+  ]);
+  const fullDiskAccess = disk.hasFullDiskAccess();
+  const evaluation = evaluate({ capacity, apfs, snapshots, hidden: lastHidden, fullDiskAccess, appsFolder: lastBreakdown });
+  return { machine, capacity, apfs, snapshots, fullDiskAccess, home: HOME, evaluation, grade: grade(evaluation.score), hidden: lastHidden };
+}
 
-  ipcMain.handle('hidden:scan', async () => {
+let hiddenJob = null;
+function scanHiddenNow() {
+  if (hiddenJob) return hiddenJob;
+  hiddenJob = (async () => {
     const fullDiskAccess = disk.hasFullDiskAccess();
     lastHidden = await scanHidden({ fullDiskAccess, onProgress: (p) => send('hidden:progress', p) });
     try {
       const capacity = await disk.capacity();
       const { state, view } = History.update(History.load(historyFile), lastHidden, capacity);
-      History.save(historyFile, state);
+      if (!MCP_MODE) History.save(historyFile, state);
       lastHidden.history = view;
     } catch {
       lastHidden.history = null;
     }
+    assistant.saveScan(app.getPath('userData'), lastHidden);
     return lastHidden;
+  })().finally(() => {
+    hiddenJob = null;
   });
+  return hiddenJob;
+}
+
+/** What Ask Silt's tools read: the same scans and caches the window uses. */
+function assistantContext() {
+  return {
+    overview: getOverview,
+    async systemData({ refresh } = {}) {
+      if (!refresh && !lastHidden && MCP_MODE) lastHidden = assistant.loadScan(app.getPath('userData'));
+      if (!refresh && lastHidden) return lastHidden;
+      return scanHiddenNow();
+    },
+    async largeFiles({ minBytes, limit }) {
+      const res = await startWorker('large', { roots: [HOME], minBytes, limit, skip: [path.join(HOME, '.Trash'), ...protectedSkips()] });
+      return { files: (res.files || []).slice(0, limit) };
+    },
+    async apps() {
+      if (!installedApps) installedApps = await uninstall.listApps();
+      const listed = installedApps.filter((a) => !a.nested);
+      const sizes = await measureAll(listed.map((a) => a.path));
+      return listed.map((a) => ({ name: a.name, bytes: sizes.get(a.path)?.bytes ?? 0, lastUsed: a.lastUsed ?? null })).sort((a, b) => b.bytes - a.bytes);
+    },
+    async changes() {
+      return lastHidden?.history ?? null;
+    },
+  };
+}
+
+function registerIpc() {
+  ipcMain.handle('system:overview', () => getOverview());
+  ipcMain.handle('hidden:scan', () => scanHiddenNow());
 
   ipcMain.handle('explore:list', async (_e, dir) => {
     if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Invalid folder');
