@@ -1,6 +1,6 @@
 # Ask Silt: a Claude chat about your storage
 
-Status: engine done on `claude/ask-silt`; the chat panel waits on a design pick.
+Status: built on `claude/ask-silt`. Ask Silt is its own view (⌘8) and a sheet over any view (⌘K), sharing one conversation.
 
 ## How it connects (no API key in Silt)
 
@@ -22,7 +22,7 @@ The Claude desktop app's own chat can't be embedded in another app, so people wi
   and only the user's click runs it, through the same `clean:catalog` / `clean:paths` handlers and Trash
   confirmation as the rest of Silt. Admin-owned items still use the macOS password prompt.
 - What leaves the Mac, only when the user asks: sizes, item names and folder paths (home shown as `~`). No file contents.
-  The README's "Nothing leaves your Mac" line gets this exception when the panel ships.
+  The README says so. The privacy page on clayandcable.com should say the same before this ships.
 
 ## Files
 

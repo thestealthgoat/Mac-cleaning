@@ -1815,3 +1815,337 @@ button.link {
     transform: rotate(360deg);
   }
 }
+
+/* ───── Ask Silt (chat) ───── */
+.nav-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 8px;
+}
+.ask-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.ask-head {
+  margin-bottom: 12px;
+}
+.ask-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 2px 8px;
+  user-select: text;
+}
+.ask-msg {
+  line-height: 1.5;
+  max-width: 100%;
+}
+.ask-msg.user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+}
+.ask-msg.assistant p {
+  margin: 0 0 6px;
+}
+.ask-msg.assistant ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+.ask-msg.assistant li {
+  margin: 2px 0;
+}
+.ask-msg.assistant b {
+  font-weight: 620;
+}
+.ask-msg.error {
+  color: color-mix(in srgb, var(--bad) var(--ink), var(--ink-to));
+}
+.ask-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.ask-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  animation: askPulse 1.2s ease-in-out infinite;
+}
+@keyframes askPulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.ask-card {
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ask-card.done {
+  gap: 4px;
+}
+.ask-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ask-card-title,
+.ask-card-total {
+  font-weight: 650;
+}
+.ask-card-note {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.ask-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ask-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.ask-item:hover {
+  background: rgba(127, 127, 127, 0.08);
+}
+.ask-item input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ask-item-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ask-item-path {
+  color: var(--text-3);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-safety {
+  font-size: 11px;
+}
+.ask-safety.safe {
+  color: color-mix(in srgb, var(--good) var(--ink), var(--ink-to));
+}
+.ask-safety.review {
+  color: color-mix(in srgb, var(--warn) var(--ink), var(--ink-to));
+}
+.ask-item-size {
+  width: 64px;
+  text-align: right;
+}
+.ask-card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ask-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ask-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  overflow: hidden;
+}
+.ask-bar > div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.14s cubic-bezier(0.2, 0, 0, 1);
+}
+.ask-bar-text {
+  font-size: 11px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.ask-empty {
+  margin: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text-2);
+}
+.ask-empty p {
+  margin: 0;
+  line-height: 1.5;
+}
+.ask-fine {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ask-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ask-chip {
+  font: inherit;
+  font-size: 12px;
+  border: 0;
+  border-radius: 14px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ask-chip:hover {
+  background: var(--accent-soft);
+}
+.ask-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+}
+.ask-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  background: var(--surface-2);
+  border-radius: 18px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+}
+.ask-composer:focus-within {
+  border-color: var(--accent);
+}
+.ask-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+  padding: 5px 0;
+  max-height: 140px;
+}
+.ask-send {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent-btn);
+  color: var(--on-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ask-send.stop {
+  background: var(--border-strong);
+  color: var(--text);
+}
+.ask-send svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ask-send:focus-visible,
+.ask-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ask-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.28);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 64px;
+  animation: askFade 0.14s cubic-bezier(0.2, 0, 0, 1);
+}
+.ask-sheet {
+  width: min(640px, calc(100vw - 80px));
+  max-height: calc(100vh - 128px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border);
+  animation: askSheetIn 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+.ask-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ask-sheet-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.ask-pane.compact .ask-list {
+  max-height: calc(100vh - 260px);
+}
+@keyframes askFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes askSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-dot,
+  .ask-sheet,
+  .ask-sheet-backdrop {
+    animation: none;
+  }
+  .ask-bar > div {
+    transition: none;
+  }
+}
+.ask-pane [hidden],
+.ask-pane[hidden] {
+  display: none;
+}

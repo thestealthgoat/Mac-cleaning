@@ -171,7 +171,7 @@ app.whenReady().then(() => {
   buildMenu({ send, isDev, onCheckUpdates: () => updater.check({ interactive: true }) });
   if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '..', '..', 'build', 'icon.png'));
   registerIpc();
-  assistant.startChatService({ app, ipcMain, send, getWindow: () => win, ctx: assistantContext(), Notification });
+  assistant.startChatService({ app, ipcMain, send, getWindow: () => win, ctx: assistantContext(), Notification, runProposal: runAssistantProposal });
   createWindow();
   updater.schedule();
   app.on('activate', () => {
@@ -354,6 +354,54 @@ function assistantContext() {
       return lastHidden?.history ?? null;
     },
   };
+}
+
+/**
+ * Run the items the user kept on an Ask Silt card: catalog items are resolved
+ * here (never from the chat), paths go through the same checks as every
+ * cleanup, and one Trash confirmation lists everything before anything moves.
+ */
+async function runAssistantProposal(proposal, items, onProgress) {
+  const fullDiskAccess = disk.hasFullDiskAccess();
+  const targets = [];
+  const names = [];
+  for (const it of items) {
+    if (it.kind === 'catalog') {
+      const { entry, targets: t } = planCatalogClean(it.id, { fullDiskAccess });
+      targets.push(...t);
+      names.push(`• ${entry.name}${t.length > 1 ? ` (${t.length} items)` : ''}`);
+    } else if (checkCleanable(it.path).ok) {
+      targets.push(it.path);
+      names.push('• ' + it.path.replace(HOME, '~'));
+    }
+  }
+  const unique = [...new Set(targets)];
+  if (!unique.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
+  const { total, map } = await totalSize(unique);
+  const ok = await confirm({
+    message: `Move ${unique.length} item${unique.length === 1 ? '' : 's'} to the Trash?`,
+    detail: `${formatBytes(total)} total, from “${proposal.title}”.\n\n${names.slice(0, 10).join('\n')}${names.length > 10 ? `\n…and ${names.length - 10} more` : ''}\n\nEverything goes to the Trash, so you can drag it back until you empty it.`,
+  });
+  if (!ok) return { cancelled: true };
+  let done = 0;
+  let bytesDone = 0;
+  const started = Date.now();
+  onProgress({ done, total: unique.length, bytesDone, bytesTotal: total, started });
+  const res = await trashPaths(unique, {
+    trashItem: async (p) => {
+      await shell.trashItem(p);
+      done++;
+      bytesDone += map.get(p) || 0;
+      onProgress({ done, total: unique.length, bytesDone, bytesTotal: total, started });
+    },
+    sizeHint: map,
+  });
+  logCleanup({ source: 'assistant', bytes: res.bytes, count: res.moved });
+  if (res.moved) {
+    lastBreakdown = null;
+    lastByApp = null;
+  }
+  return res;
 }
 
 function registerIpc() {

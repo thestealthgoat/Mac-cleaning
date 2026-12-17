@@ -78,18 +78,24 @@ function drainInbox(userData) {
 }
 
 /** Inside the Silt window: chat through the user's Claude Code, plus the desktop connector switch. */
-function startChatService({ app, ipcMain, send, getWindow, ctx, Notification }) {
+function startChatService({ app, ipcMain, send, getWindow, ctx, Notification, runProposal }) {
   const userData = app.getPath('userData');
   const dir = assistantDir(userData);
   let endpoint = null; // { url, token, configPath }
   let bin;
   let turn = null;
   let sessionId = null;
+  const proposals = new Map(); // id → proposal Silt checked; only these can be run
+  const remember = (p) => {
+    proposals.set(p.id, p);
+    if (proposals.size > 50) proposals.delete(proposals.keys().next().value);
+    return p;
+  };
 
   const tools = createSiltTools({
     ...ctx,
     propose: async (p) => {
-      send('assistant:proposal', p);
+      send('assistant:proposal', remember(p));
       return { shown: true };
     },
   });
@@ -164,13 +170,31 @@ function startChatService({ app, ipcMain, send, getWindow, ctx, Notification }) 
 
   ipcMain.handle('assistant:connect-desktop', async () => desktop.connect({ execPath: process.execPath }));
 
-  ipcMain.handle('assistant:inbox', async () => drainInbox(userData));
+  ipcMain.handle('assistant:inbox', async () => drainInbox(userData).map(remember));
+
+  // The user's click on a card. Only cards Silt itself made can run, and only their own items.
+  ipcMain.handle('assistant:run-proposal', async (_e, { id, keys } = {}) => {
+    const p = proposals.get(id);
+    if (!p) throw new Error('That suggestion is out of date. Ask again.');
+    const chosen = new Set(Array.isArray(keys) ? keys : []);
+    const items = p.items.filter((it) => chosen.has(it.kind === 'catalog' ? `c:${it.id}` : `p:${it.path}`));
+    if (!items.length) return { moved: 0, failed: 0, bytes: 0, results: [] };
+    const res = await runProposal(p, items, (prog) => send('assistant:progress', { id, ...prog }));
+    if (!res.cancelled) {
+      proposals.delete(id);
+      const w = getWindow();
+      if (res.moved && Notification?.isSupported() && w && !w.isFocused()) {
+        new Notification({ title: 'Cleanup finished', body: `${res.moved} item${res.moved === 1 ? '' : 's'} moved to the Trash.` }).show();
+      }
+    }
+    return res;
+  });
 
   // Cards proposed from the Claude desktop app while Silt is open.
   try {
     fs.mkdirSync(inboxDir(userData), { recursive: true, mode: 0o700 });
     fs.watch(inboxDir(userData), () => {
-      for (const p of drainInbox(userData)) send('assistant:proposal', p);
+      for (const p of drainInbox(userData)) send('assistant:proposal', remember(p));
     });
   } catch { /* the card still shows next launch */ }
 }

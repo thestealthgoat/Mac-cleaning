@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Find out where your Mac’s storage actually went — including the bloated “System Data”.</b><br/>
-  Free, open-source, private. Nothing leaves your Mac, and Silt’s cleanups go to the Trash first.
+  Free, open-source, private. Nothing leaves your Mac unless you ask Claude a question, and Silt’s cleanups go to the Trash first.
 </p>
 
 <p align="center">
@@ -57,6 +57,7 @@ macOS’s Storage settings dump everything they can’t classify into one big gr
 - **Duplicates** — byte-for-byte identical files (size → quick fingerprint → full SHA-256), with “keep oldest/newest” auto-select in the sets shown. Files inside apps and libraries (Photos, Final Cut, Logic…) are never listed, and Silt refuses to move every copy of a file.
 - **Automatic updates** — new releases download in the background from GitHub and install when you restart Silt (signed builds only; can be turned off in About).
 - **Asks for Full Disk Access, once** — when Silt opens without it, a short prompt explains why, opens the right Settings pane, waits for the switch, and offers to restart. “Not now” or “Don’t ask again” are always there; About has the same controls.
+- **Ask Silt** — ask Claude about your storage in plain words (⌘8, or ⌘K over any screen). It runs through your own Claude Code sign-in, so there's no API key to set up, and it can only *suggest* a cleanup: you review a card and press Move to Trash yourself. Prefer the Claude desktop app? Silt can add itself there as a connector instead. Details: [docs/ASK-SILT.md](docs/ASK-SILT.md).
 - **Export report** — a shareable Markdown storage report (paths shown as `~`, so your username isn’t leaked).
 
 ## Safety model
@@ -72,7 +73,7 @@ Silt is built to be careful, but any cleanup can remove something you wanted, so
 | Your music stays put | Plug-in cleanup only offers plug-in formats none of your installed apps can load, never Audio Units, and only when it found at least one plug-in host. Folders that hold sound libraries (Kontakt, EXS, SFZ, UVI, samples) or music projects and rigs (Logic, MainStage, Ableton, Pro Tools…) are never offered as leftovers. |
 | Clear labels | Every item is tagged **Safe** (regenerates automatically), **Review** (your data — look first) or **Info** (explained, not removable from Silt). Labels are Silt’s best judgement, not a guarantee. |
 | No surprise permission prompts | Without Full Disk Access, Silt skips the folders macOS protects (app containers, Mail, Messages) instead of triggering blocking prompts. |
-| Private | No analytics, no accounts; nothing about your files leaves your Mac. The only network request is the update check against this repo's GitHub Releases (switch it off in About). The renderer runs sandboxed with a strict CSP. |
+| Private | No analytics, no accounts; nothing about your files leaves your Mac. The only network request is the update check against this repo's GitHub Releases (switch it off in About). If you use **Ask Silt**, your own Claude Code sends Claude the sizes and folder names Silt measured (home folder shown as `~`), never the files themselves. The renderer runs sandboxed with a strict CSP. |
 
 ## Install
 
