@@ -8,6 +8,7 @@ import { renderDupes } from './views/dupes.js';
 import { renderAbout } from './views/about.js';
 import { renderProjects } from './views/projects.js';
 import { renderUninstall } from './views/uninstall.js';
+import { renderAsk, openAskSheet } from './views/ask.js';
 
 const api = window.silt;
 
@@ -35,6 +36,7 @@ const ROUTES = [
   { id: 'large', label: 'Large Files', icon: 'large', render: renderLarge, key: 5 },
   { id: 'dupes', label: 'Duplicates', icon: 'dupes', render: renderDupes, key: 6 },
   { id: 'uninstall', label: 'Uninstall', icon: 'uninstall', render: renderUninstall, key: 7 },
+  { id: 'ask', label: 'Ask Silt', icon: 'ask', render: renderAsk, key: 8, divider: true },
   { id: 'about', label: 'About', icon: 'about', render: renderAbout },
 ];
 
@@ -64,14 +66,14 @@ function renderNav() {
       let badge = null;
       if (r.id === 'hidden' && state.hidden) badge = bytes(state.hidden.totals.reclaimableSafe, 0);
       if (r.id === 'hidden' && state.hiddenScanning) badge = '…';
-      return h(
+      return [r.divider ? h('div', { class: 'nav-divider', role: 'separator' }) : null, h(
         'button',
         { class: `nav-item ${state.route === r.id ? 'active' : ''}`, onclick: () => go(r.id), title: r.key ? `${r.label}  ⌘${r.key}` : r.label },
         icon(r.icon),
         h('span', {}, r.label),
         badge ? h('span', { class: 'badge' }, badge) : null,
-      );
-    }),
+      )];
+    }).flat().filter(Boolean),
   );
   const foot = document.getElementById('sidebar-foot');
   const c = state.overview?.capacity;
@@ -203,6 +205,7 @@ api.updateStatus().then((u) => {
 
 api.onMenu(async (m) => {
   if (m.action === 'go') go(m.route);
+  else if (m.action === 'ask-sheet') openAskSheet({ api, state, go, render, refreshOverview });
   else if (m.action === 'rescan') runHiddenScan();
   else if (m.action === 'export') {
     const r = await api.exportReport();

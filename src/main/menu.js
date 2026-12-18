@@ -13,6 +13,7 @@ const VIEWS = [
   ['large', 'Large Files'],
   ['dupes', 'Duplicates'],
   ['uninstall', 'Uninstall'],
+  ['ask', 'Ask Silt'],
 ];
 
 function setupAboutPanel() {
@@ -53,6 +54,7 @@ function buildMenu({ send, isDev, onCheckUpdates }) {
         { label: 'Rescan', accelerator: 'CmdOrCtrl+R', click: () => send('menu', { action: 'rescan' }) },
         { label: 'Export Report…', accelerator: 'CmdOrCtrl+E', click: () => send('menu', { action: 'export' }) },
         { label: 'Uninstall an App…', accelerator: 'CmdOrCtrl+U', click: () => send('menu', { action: 'go', route: 'uninstall' }) },
+        { label: 'Ask Silt…', accelerator: 'CmdOrCtrl+K', click: () => send('menu', { action: 'ask-sheet' }) },
         { type: 'separator' },
         { role: 'close' },
       ],

@@ -54,4 +54,17 @@ contextBridge.exposeInMainWorld('silt', {
   installUpdate: invoke('update:install'),
   getSettings: invoke('settings:get'),
   setSetting: invoke('settings:set'),
+  // Ask Silt (chat). Cleanups it proposes still run through cleanItem / trashPaths above.
+  assistant: {
+    status: invoke('assistant:status'),
+    send: invoke('assistant:send'),
+    stop: invoke('assistant:stop'),
+    newChat: invoke('assistant:new'),
+    connectDesktop: invoke('assistant:connect-desktop'),
+    inbox: invoke('assistant:inbox'),
+    runProposal: invoke('assistant:run-proposal'),
+    onProgress: (fn) => on('assistant:progress', fn),
+    onEvent: (fn) => on('assistant:event', fn),
+    onProposal: (fn) => on('assistant:proposal', fn),
+  },
 });
