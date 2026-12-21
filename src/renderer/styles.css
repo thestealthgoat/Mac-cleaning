@@ -2149,3 +2149,116 @@ button.link {
 .ask-pane[hidden] {
   display: none;
 }
+
+/* ---- Connect to Claude (Ask Silt) */
+.ask-connect-btn.on svg {
+  stroke: color-mix(in srgb, var(--good) var(--ink), var(--ink-to));
+}
+.ask-msg.error.signin,
+.ask-msg.error:has(.ask-card-actions) {
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ask-msg.error:has(.ask-card-actions) p {
+  margin: 0;
+}
+.ask-msg.error:has(.ask-card-actions) .ask-card-actions {
+  margin-top: 4px;
+}
+.connect-sheet {
+  width: min(520px, calc(100vw - 80px));
+  overflow-y: auto;
+}
+.connect-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.connect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.connect-state {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.connect-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.connect-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--surface-2);
+}
+.connect-notice p {
+  margin: 0;
+}
+.connect-notice p + p {
+  margin-top: 4px;
+}
+.connect-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.connect-notice-title svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.connect-notice.good .connect-notice-title {
+  color: color-mix(in srgb, var(--good) var(--ink), var(--ink-to));
+}
+.connect-notice.warn {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.connect-notice.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.connect-hand {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.connect-hand summary {
+  cursor: pointer;
+  min-height: 24px;
+  line-height: 24px;
+  width: fit-content;
+  border-radius: 6px;
+}
+.connect-hand summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+  outline-offset: 2px;
+}
+.connect-hand ol {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.connect-config {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font: 11px/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}

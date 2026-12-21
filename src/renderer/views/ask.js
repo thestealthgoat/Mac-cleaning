@@ -4,6 +4,7 @@
 // cleanup; a card here is the only way anything moves, after Silt's usual
 // Trash confirmation.
 import { h, icon, bytes, toast, errorToast, errorText, cleanupToast } from '../ui.js';
+import { connectButton, openConnectSheet } from './claude-connect.js';
 
 const api = window.silt;
 const chat = { messages: [], busy: false, status: null, activity: null, progress: new Map() };
@@ -237,30 +238,27 @@ function proposalCard(m) {
 
 // ---- setup (no Claude Code found)
 function setupCard() {
-  const d = chat.status?.desktop;
-  const connect = async (e) => {
-    e.target.disabled = true;
-    try {
-      chat.status.desktop = await api.assistant.connectDesktop();
-      toast('Silt was added to Claude. Quit Claude and open it again to use it.', 6000);
-    } catch (err) {
-      errorToast(errorText(err));
-    }
-    notify();
-  };
   return h(
     'div',
     { class: 'ask-setup' },
     h('div', { class: 'ask-card' },
-      h('div', { class: 'ask-card-title' }, 'Use your Claude Code'),
+      h('div', { class: 'ask-card-title' }, 'Chat in the Claude app'),
+      h('div', { class: 'ask-card-note' }, 'Connect Silt to the Claude desktop app and ask there. Cleanups Claude suggests come back here for you to approve.'),
+      h('div', { class: 'ask-card-actions' }, h('button', { class: 'btn primary', onclick: () => openConnectSheet() }, 'Connect to Claude'))),
+    h('div', { class: 'ask-card' },
+      h('div', { class: 'ask-card-title' }, 'Or chat here with Claude Code'),
       h('div', { class: 'ask-card-note' }, 'Silt didn’t find Claude Code on this Mac. Install it from claude.com/code and sign in once in Terminal. Silt finds it after that.'),
-      h('div', { class: 'ask-card-actions' }, h('button', { class: 'btn primary', onclick: refreshStatus }, 'Check again'))),
-    d?.appInstalled
-      ? h('div', { class: 'ask-card' },
-          h('div', { class: 'ask-card-title' }, 'Or chat in the Claude app'),
-          h('div', { class: 'ask-card-note' }, d.connected ? 'Silt is added to the Claude app. Ask there; cleanups it suggests show up here for you to approve.' : 'Adds Silt to the Claude desktop app. You chat there, and cleanups still show up here for you to approve.'),
-          d.connected ? null : h('div', { class: 'ask-card-actions' }, h('button', { class: 'btn', onclick: connect }, 'Add Silt to Claude')))
-      : null,
+      h('div', { class: 'ask-card-actions' }, h('button', { class: 'btn', onclick: refreshStatus }, 'Check again'))),
+  );
+}
+
+function signinError() {
+  return h(
+    'div',
+    { class: 'ask-msg error', role: 'alert' },
+    h('p', {}, 'Claude Code isn’t signed in, so Silt can’t answer here.'),
+    h('p', { class: 'ask-card-note' }, 'Connect Silt to the Claude app and ask there instead, or open Terminal, type claude, sign in, and ask again.'),
+    h('div', { class: 'ask-card-actions' }, h('button', { class: 'btn primary small', onclick: () => openConnectSheet() }, 'Connect to Claude')),
   );
 }
 
@@ -279,7 +277,7 @@ function emptyState(compact) {
 function messageNode(m) {
   if (m.role === 'user') return h('div', { class: 'ask-msg user' }, m.text);
   if (m.role === 'assistant') return h('div', { class: 'ask-msg assistant' }, richText(m.text));
-  if (m.role === 'error') return h('div', { class: 'ask-msg error', role: 'alert' }, m.signin ? 'Claude Code isn’t signed in. Open Terminal, type claude, and sign in. Then ask again.' : m.text);
+  if (m.role === 'error') return m.signin ? signinError() : h('div', { class: 'ask-msg error', role: 'alert' }, m.text);
   if (m.role === 'proposal') return proposalCard(m);
   return null;
 }
@@ -354,7 +352,7 @@ export function renderAsk(ctx) {
     'div',
     { class: 'view-head ask-head' },
     h('div', {}, h('h1', {}, 'Ask Silt')),
-    h('div', { class: 'actions' }, chat.messages.length ? h('button', { class: 'btn ghost', onclick: newChat }, 'New chat') : null),
+    h('div', { class: 'actions' }, chat.messages.length ? h('button', { class: 'btn ghost', onclick: newChat }, 'New chat') : null, connectButton()),
   );
   const node = h('div', { class: 'ask-view' }, head, pane.node);
   queueMicrotask(() => pane.focus());
@@ -376,6 +374,7 @@ export function openAskSheet(ctx) {
   };
   const onKey = (e) => {
     if (e.key === 'Escape') {
+      if (document.querySelector('.connect-sheet-backdrop')) return; // Esc closes Connect to Claude first
       e.preventDefault();
       close();
     }

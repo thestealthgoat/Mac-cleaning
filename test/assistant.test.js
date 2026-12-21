@@ -9,7 +9,7 @@ const { createMcpServer, serveStdio, serveHttp } = require('../src/core/assistan
 const { buildProposal } = require('../src/core/assistant/proposals');
 const { createSiltTools } = require('../src/core/assistant/tools');
 const { parseLine, buildArgs, findClaude } = require('../src/core/assistant/claude-cli');
-const { mergeConfig, connect } = require('../src/core/assistant/desktop-connector');
+const dc = require('../src/core/assistant/desktop-connector');
 const { makeTree, rm } = require('./helpers');
 
 const fakeCtx = (over = {}) => ({
@@ -146,17 +146,68 @@ test('findClaude checks the usual install spots before asking the shell', async 
   assert.equal(none, null);
 });
 
-test('desktop connector adds only Silt’s entry and keeps a backup', () => {
-  assert.deepEqual(mergeConfig({ mcpServers: { other: { command: 'x' } }, theme: 'dark' }, { command: 'S' }), { mcpServers: { other: { command: 'x' }, silt: { command: 'S' } }, theme: 'dark' });
+test('Connect to Claude: state of Claude’s settings text', () => {
+  const entry = dc.connectorEntry({ execPath: '/Applications/Silt.app/Contents/MacOS/Silt' });
+  assert.deepEqual(entry, { command: '/Applications/Silt.app/Contents/MacOS/Silt', args: ['--mcp'] });
+  assert.equal(dc.connectorState(null, entry), 'missing');
+  assert.equal(dc.connectorState('', entry), 'missing');
+  assert.equal(dc.connectorState('{"mcpServers":{"other":{}}}', entry), 'missing');
+  assert.equal(dc.connectorState(JSON.stringify({ mcpServers: { silt: entry } }), entry), 'current');
+  assert.equal(dc.connectorState(JSON.stringify({ mcpServers: { silt: { command: '/Volumes/Silt/Silt.app/Contents/MacOS/Silt', args: ['--mcp'] } } }), entry), 'outdated');
+  assert.equal(dc.connectorState('{ broken', entry), 'unreadable');
+  assert.equal(dc.connectorState('[]', entry), 'unreadable');
+  // development builds start the Electron binary with the app folder
+  assert.deepEqual(dc.connectorEntry({ execPath: '/x/electron', appPath: '/src/silt', packaged: false }).args, ['/src/silt', '--mcp']);
+});
+
+test('Connect to Claude: only Silt’s entry changes; other settings are kept', () => {
+  const entry = { command: 'S', args: ['--mcp'] };
+  const text = JSON.stringify({ mcpServers: { other: { command: 'x' } }, theme: 'dark' });
+  const added = JSON.parse(dc.withConnector(text, entry));
+  assert.deepEqual(added, { mcpServers: { other: { command: 'x' }, silt: entry }, theme: 'dark' });
+  const removed = JSON.parse(dc.withoutConnector(JSON.stringify(added)));
+  assert.deepEqual(removed, { mcpServers: { other: { command: 'x' } }, theme: 'dark' });
+  assert.throws(() => dc.withConnector('{ broken', entry));
+  assert.deepEqual(JSON.parse(dc.snippet(entry)), { mcpServers: { silt: entry } });
+});
+
+test('Connect to Claude: where Silt runs from', () => {
+  const home = '/Users/me';
+  assert.equal(dc.placeProblem('/Applications/Silt.app/Contents/MacOS/Silt', { home }), null);
+  assert.equal(dc.placeProblem('/Users/me/Applications/Silt.app/Contents/MacOS/Silt', { home }), null);
+  assert.equal(dc.placeProblem('/Volumes/Silt 0.3.0/Silt.app/Contents/MacOS/Silt', { home }), 'disk-image');
+  assert.equal(dc.placeProblem('/private/var/folders/x/AppTranslocation/ABC/d/Silt.app/Contents/MacOS/Silt', { home }), 'translocated');
+  assert.equal(dc.placeProblem('/Users/me/Downloads/Silt.app/Contents/MacOS/Silt', { home }), 'not-applications');
+  assert.equal(dc.placeProblem('/Users/me/dev/node_modules/electron/dist/Electron', { home, packaged: false }), null);
+});
+
+test('Connect to Claude: add, update and remove write the file safely and keep a backup', () => {
   const home = makeTree({ 'Library/Application Support/Claude/': 0 });
+  const env = {};
+  const execPath = '/Applications/Silt.app/Contents/MacOS/Silt';
   try {
     const file = path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json');
     fs.writeFileSync(file, JSON.stringify({ mcpServers: { a: { command: 'a' } } }));
-    assert.throws(() => connect({ home, execPath: '/Volumes/Silt/Silt.app/Contents/MacOS/Silt' }), /Applications/);
-    const st = connect({ home, execPath: '/Applications/Silt.app/Contents/MacOS/Silt' });
-    assert.equal(st.connected, true);
+    assert.equal(dc.status({ home, env, execPath }).state, 'missing');
+    assert.equal(dc.status({ home, env, execPath }).installed, true);
+    assert.throws(() => dc.write({ home, env, execPath: '/Volumes/Silt/Silt.app/Contents/MacOS/Silt' }), /installer disk/);
+    assert.equal(dc.write({ home, env, execPath }).state, 'current');
     assert.ok(fs.existsSync(file + '.before-silt'));
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).mcpServers.a, { command: 'a' });
+    // moved copy → outdated, then updated in place
+    const moved = '/Users/' + path.basename(home) + '/Applications/Silt.app/Contents/MacOS/Silt';
+    assert.equal(dc.status({ home: '/Users/' + path.basename(home), env: { SILT_CLAUDE_CONFIG: file }, execPath: moved }).state, 'outdated');
+    assert.equal(dc.write({ home, env, execPath, remove: true }).state, 'missing');
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { mcpServers: { a: { command: 'a' } } });
+    // a broken file is never overwritten
+    fs.writeFileSync(file, '{ broken');
+    assert.equal(dc.status({ home, env, execPath }).state, 'unreadable');
+    assert.throws(() => dc.write({ home, env, execPath }), /mistake/);
+    assert.equal(fs.readFileSync(file, 'utf8'), '{ broken');
+    // no settings file yet: it is made
+    fs.rmSync(file);
+    assert.equal(dc.write({ home, env, execPath }).state, 'current');
+    assert.ok(!fs.readdirSync(path.dirname(file)).some((n) => n.includes('.tmp-')));
   } finally {
     rm(home);
   }

@@ -61,6 +61,8 @@ contextBridge.exposeInMainWorld('silt', {
     stop: invoke('assistant:stop'),
     newChat: invoke('assistant:new'),
     connectDesktop: invoke('assistant:connect-desktop'),
+    desktopStatus: invoke('assistant:desktop-status'),
+    desktopSnippet: invoke('assistant:desktop-snippet'),
     inbox: invoke('assistant:inbox'),
     runProposal: invoke('assistant:run-proposal'),
     onProgress: (fn) => on('assistant:progress', fn),

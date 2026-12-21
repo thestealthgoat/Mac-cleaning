@@ -57,7 +57,7 @@ macOS’s Storage settings dump everything they can’t classify into one big gr
 - **Duplicates** — byte-for-byte identical files (size → quick fingerprint → full SHA-256), with “keep oldest/newest” auto-select in the sets shown. Files inside apps and libraries (Photos, Final Cut, Logic…) are never listed, and Silt refuses to move every copy of a file.
 - **Automatic updates** — new releases download in the background from GitHub and install when you restart Silt (signed builds only; can be turned off in About).
 - **Asks for Full Disk Access, once** — when Silt opens without it, a short prompt explains why, opens the right Settings pane, waits for the switch, and offers to restart. “Not now” or “Don’t ask again” are always there; About has the same controls.
-- **Ask Silt** — ask Claude about your storage in plain words (⌘8, or ⌘K over any screen). It runs through your own Claude Code sign-in, so there's no API key to set up, and it can only *suggest* a cleanup: you review a card and press Move to Trash yourself. Prefer the Claude desktop app? Silt can add itself there as a connector instead. Details: [docs/ASK-SILT.md](docs/ASK-SILT.md).
+- **Ask Silt** — ask Claude about your storage in plain words (⌘8, or ⌘K over any screen). It runs through your own Claude Code sign-in, so there's no API key to set up, and it can only *suggest* a cleanup: you review a card and press Move to Trash yourself. No Claude Code, or not signed in? Press **Connect to Claude** and chat in the Claude desktop app instead. Details: [docs/ASK-SILT.md](docs/ASK-SILT.md).
 - **Export report** — a shareable Markdown storage report (paths shown as `~`, so your username isn’t leaked).
 
 ## Safety model

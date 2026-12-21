@@ -78,7 +78,7 @@ function drainInbox(userData) {
 }
 
 /** Inside the Silt window: chat through the user's Claude Code, plus the desktop connector switch. */
-function startChatService({ app, ipcMain, send, getWindow, ctx, Notification, runProposal }) {
+function startChatService({ app, ipcMain, send, getWindow, ctx, Notification, runProposal, dialog }) {
   const userData = app.getPath('userData');
   const dir = assistantDir(userData);
   let endpoint = null; // { url, token, configPath }
@@ -117,7 +117,7 @@ function startChatService({ app, ipcMain, send, getWindow, ctx, Notification, ru
     if (bin === undefined || !bin) bin = await claudeCli.findClaude();
     return {
       claudeCode: !!bin,
-      desktop: desktop.status({ execPath: process.execPath }),
+      desktop: desktopStatus(),
       busy: !!turn,
     };
   }
@@ -168,7 +168,28 @@ function startChatService({ app, ipcMain, send, getWindow, ctx, Notification, ru
     return { ok: true };
   });
 
-  ipcMain.handle('assistant:connect-desktop', async () => desktop.connect({ execPath: process.execPath }));
+  // Connect to Claude: only when the person presses the button, and after they say yes.
+  const where = () => ({ execPath: process.execPath, appPath: app.getAppPath(), packaged: app.isPackaged });
+  const desktopStatus = () => desktop.status(where());
+  ipcMain.handle('assistant:desktop-status', async () => desktopStatus());
+  ipcMain.handle('assistant:desktop-snippet', async () => desktop.snippet(desktop.connectorEntry(where())));
+  ipcMain.handle('assistant:connect-desktop', async (_e, { remove = false } = {}) => {
+    const w = getWindow();
+    if (dialog && w && !process.env.SILT_SNAP_DIR && !process.env.SILT_E2E) {
+      const { response } = await dialog.showMessageBox(w, {
+        type: 'question',
+        message: remove ? 'Remove Silt from Claude?' : 'Add Silt to Claude?',
+        detail: remove
+          ? 'Claude will no longer be able to read your storage. Your other Claude settings stay as they are.'
+          : 'Silt adds one entry to the Claude app’s settings so Claude can read what Silt measured and suggest cleanups. Your other Claude settings stay as they are, and a copy of the old file is kept next to it. Quit and reopen Claude afterwards.',
+        buttons: [remove ? 'Remove from Claude' : 'Add to Claude', 'Cancel'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (response !== 0) return { canceled: true, ...desktopStatus() };
+    }
+    return desktop.write({ ...where(), remove });
+  });
 
   ipcMain.handle('assistant:inbox', async () => drainInbox(userData).map(remember));
 
