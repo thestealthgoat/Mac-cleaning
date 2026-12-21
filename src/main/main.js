@@ -171,7 +171,7 @@ app.whenReady().then(() => {
   buildMenu({ send, isDev, onCheckUpdates: () => updater.check({ interactive: true }) });
   if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '..', '..', 'build', 'icon.png'));
   registerIpc();
-  assistant.startChatService({ app, ipcMain, send, getWindow: () => win, ctx: assistantContext(), Notification, runProposal: runAssistantProposal });
+  assistant.startChatService({ app, ipcMain, send, getWindow: () => win, ctx: assistantContext(), Notification, dialog, runProposal: runAssistantProposal });
   createWindow();
   updater.schedule();
   app.on('activate', () => {

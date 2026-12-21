@@ -9,9 +9,16 @@ Status: built on `claude/ask-silt`. Ask Silt is its own view (⌘8) and a sheet 
    `127.0.0.1` address with a per-launch token; `--strict-mcp-config` and `--disallowedTools` keep Claude Code to Silt's
    tools only (no shell, no file edits). Silt never reads, stores or passes Claude credentials.
    - Usage is the user's: Anthropic bills `claude -p` to their plan's Agent SDK monthly credit or their API key.
-2. **In the Claude desktop app**, the same way Oliver Cut connects: Silt adds one `silt` entry to
-   `claude_desktop_config.json` (old file kept as `.before-silt`). Claude starts `Silt --mcp` (stdio, no window).
-   Cleanups proposed there land in Silt's inbox and show as cards when Silt is open.
+2. **In the Claude desktop app**, the same way Kiln connects: **Connect to Claude** (top right of Ask Silt, and on the
+   "not signed in" message) adds one `silt` entry to `claude_desktop_config.json` after a yes in a dialog (old file
+   kept as `.before-silt`, written through a temp file). Claude starts `Silt --mcp` (stdio, no window). Cleanups
+   proposed there land in Silt's inbox and show as cards when Silt is open.
+   - States: not added, added, outdated (Silt moved or the entry changed: **Update the Claude connection**), and a
+     settings file with a mistake in it, which Silt never overwrites. **Remove from Claude** takes the entry out.
+     **Add it by hand instead** shows the entry to paste in Claude › Settings › Developer › Edit Config.
+   - Connecting needs Silt in Applications (not the installer disk or a translocated download).
+   - `SILT_SNAP_ONLY=connect SILT_SNAP_DIR=dir SILT_CLAUDE_CONFIG=scratch.json npm start` captures every state in the
+     background against a scratch settings file.
 
 The Claude desktop app's own chat can't be embedded in another app, so people with only the desktop app chat there.
 

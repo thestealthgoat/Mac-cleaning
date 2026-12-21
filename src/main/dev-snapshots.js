@@ -16,9 +16,58 @@ async function waitFor(win, expr, timeoutMs) {
   return false;
 }
 
+// `SILT_SNAP_ONLY=connect`: Ask Silt and every Connect to Claude state, without waiting for scans.
+// Point SILT_CLAUDE_CONFIG at a scratch file so the real Claude settings are never touched.
+async function snapConnect(win, app, dir) {
+  const file = process.env.SILT_CLAUDE_CONFIG;
+  if (!file) throw new Error('Set SILT_CLAUDE_CONFIG to a scratch file for connect snapshots.');
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const shot = async (name) => {
+    await wait(700);
+    fs.writeFileSync(path.join(dir, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+  };
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { other: { command: '/usr/bin/true' } } }, null, 2));
+  await waitFor(win, `!!document.querySelector('.nav-item')`, 30000);
+  await js(`[...document.querySelectorAll('.nav-item')].find(n => n.textContent.includes('Ask Silt')).click()`);
+  await waitFor(win, `!!document.querySelector('.ask-connect-btn') && !document.querySelector('.ask-connect-btn').textContent.includes('Checking')`, 10000);
+  await shot('c1-ask');
+  // The "not signed in" answer, as Claude Code reports it.
+  await js(`window.__siltTest = true`);
+  win.webContents.send('assistant:event', { type: 'done', error: 'Not logged in · Please run /login', signin: true });
+  await shot('c2-signin');
+  await js(`document.querySelector('.ask-connect-btn').click()`);
+  await waitFor(win, `!!document.querySelector('.connect-sheet [data-key="main"]')`, 10000);
+  await shot('c3-sheet-missing');
+  await js(`document.querySelector('.connect-sheet [data-key="main"]').click()`);
+  await waitFor(win, `document.querySelector('.connect-sheet').textContent.includes('Added to Claude')`, 10000);
+  await shot('c4-sheet-added');
+  const after = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const report = { afterAdd: after };
+  await js(`document.querySelector('.connect-sheet .ask-sheet-head .btn').click()`);
+  await shot('c5-ask-connected');
+  after.mcpServers.silt.command = '/Volumes/Silt/Silt.app/Contents/MacOS/Silt';
+  fs.writeFileSync(file, JSON.stringify(after));
+  await js(`document.querySelector('.ask-connect-btn').click()`);
+  await waitFor(win, `document.querySelector('.connect-sheet')?.textContent.includes('moved or been updated')`, 10000);
+  await shot('c6-sheet-outdated');
+  await js(`document.querySelector('.connect-sheet .connect-row .btn.ghost').click()`);
+  await waitFor(win, `document.querySelector('.connect-sheet')?.textContent.includes('Not added')`, 10000);
+  report.afterRemove = JSON.parse(fs.readFileSync(file, 'utf8'));
+  await js(`document.querySelector('.connect-sheet .ask-sheet-head .btn').click()`);
+  fs.writeFileSync(file, '{ "mcpServers": { broken');
+  await js(`document.querySelector('.ask-connect-btn').click()`);
+  await waitFor(win, `document.querySelector('.connect-sheet')?.textContent.includes('mistake')`, 10000);
+  await shot('c7-sheet-unreadable');
+  report.brokenKept = fs.readFileSync(file, 'utf8') === '{ "mcpServers": { broken';
+  report.errors = await js('window.__siltErrors || []');
+  fs.writeFileSync(path.join(dir, 'connect-report.json'), JSON.stringify(report, null, 2));
+  app.quit();
+}
+
 module.exports = async function snapAll(win, app, dir) {
   if (process.env.SILT_THEME) require('electron').nativeTheme.themeSource = process.env.SILT_THEME;
   fs.mkdirSync(dir, { recursive: true });
+  if (process.env.SILT_SNAP_ONLY === 'connect') return snapConnect(win, app, dir);
   await waitFor(win, `!!document.querySelector('.ring')`, 30000);
   // Wait for the System Data scan to finish (the Rescan button re-enables).
   await waitFor(win, `[...document.querySelectorAll('.view-head .btn')].some(b => b.textContent.includes('Rescan') && !b.disabled)`, 180000);
